@@ -2,7 +2,7 @@
 
 A browser-based interactive tool for the **preliminary aerodynamic design of centrifugal compressors**. No installation required — runs entirely in the browser.
 
-🔗 **Live App:** [https://YOUR-USERNAME.github.io/cf-compressor-tool](https://YOUR-USERNAME.github.io/cf-compressor-tool)
+🔗 **Live App:** [https://tourlidakis-uowm.github.io/cf-compressor-tool](https://tourlidakis-uowm.github.io/cf-compressor-tool)
 
 ---
 
