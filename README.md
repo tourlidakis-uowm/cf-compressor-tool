@@ -79,21 +79,13 @@ The tool supports selection of the working fluid with appropriate γ (ratio of s
 
 No build step. No framework. No server.
 
----
-
-## File Structure
-
-```
-cf-compressor-tool/
-├── index.html          # Entire application (self-contained)
-├── README.md           # This file
-└── .github/
-    └── workflows/
-        └── deploy.yml  # GitHub Pages auto-deploy
-```
-
----
-
+----
 ## License
 
-MIT — free to use, modify, and distribute.
+
+
+📄 License & Disclaimer This tool is provided for educational and research purposes. The calculations are based on standard ideal/real gas models utilizing average specific heat assumptions for cold and hot sections.
+
+Developed to simplify the thermodynamic analysis of complex gas turbine cycles.
+
+Prof A.Tourlidakis Department of Mechanical Engineering University of Western Macedonia Kozani 50100, Greece atourlidakis@uowm.gr
