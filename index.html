@@ -1,0 +1,2784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<link rel="manifest" href="manifest.json">
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Centrifugal Compressor Preliminary Design Tool</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #4a76a8;
+            --primary-dark: #15296e;
+            --accent: #5a9e6e;
+            --accent-dark: #428559;
+            --warn: #d9534f;
+            --warn-soft: #f0ad4e;
+            --bg: #eef3fb;
+            --panel: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --line: #e5e7eb;
+            --line-soft: #f1f3f7;
+            --grad-blue: linear-gradient(135deg, #4a76a8 0%, #2f5688 100%);
+            --grad-green: linear-gradient(135deg, #5a9e6e 0%, #3e7b50 100%);
+            --grad-slate: linear-gradient(135deg, #557294 0%, #3a5274 100%);
+            --grad-purple: linear-gradient(135deg, #6b5b95 0%, #4a3f70 100%);
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg);
+            background-image: radial-gradient(circle at 20% 0%, rgba(74,118,168,0.08), transparent 40%),
+                              radial-gradient(circle at 80% 100%, rgba(90,158,110,0.08), transparent 40%);
+            padding: 20px;
+            margin: 0;
+            font-size: 14px;
+            color: var(--text);
+        }
+        h1 {
+            text-align: center;
+            color: var(--primary);
+            margin: 0 0 6px 0;
+            font-size: 28px;
+            letter-spacing: -0.3px;
+        }
+        .subtitle {
+            text-align: center;
+            color: var(--muted);
+            margin: 0 0 22px 0;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .subtitle a { color: var(--primary-light); text-decoration: none; font-weight: 600; }
+        .subtitle a:hover { text-decoration: underline; }
+
+        .container {
+            display: grid;
+            grid-template-columns: 360px 1fr 380px;
+            gap: 18px;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+
+        .panel {
+            background-color: var(--panel);
+            padding: 0;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(15,30,60,0.06), 0 1px 2px rgba(15,30,60,0.04);
+            border: 1px solid rgba(15,30,60,0.04);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .panel-body { padding: 16px 18px 18px 18px; }
+        .panel-header {
+            background: var(--grad-blue);
+            color: white;
+            padding: 12px 16px;
+            font-weight: 600;
+            font-size: 15px;
+            letter-spacing: 0.3px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel-header .icon {
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.85);
+        }
+        .results-header { background: var(--grad-green); }
+        .study-header { background: var(--grad-slate); }
+        .theory-header { background: var(--grad-purple); }
+
+        /* Section sub-headers */
+        h3 {
+            margin: 18px 0 10px 0;
+            color: var(--primary);
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        h3:first-child { margin-top: 0; }
+        h3::before {
+            content: '';
+            display: inline-block;
+            width: 3px;
+            height: 14px;
+            background: var(--primary-light);
+            border-radius: 2px;
+        }
+
+        /* Inputs */
+        .input-group { margin-bottom: 12px; }
+        label {
+            display: block;
+            margin-bottom: 4px;
+            font-weight: 600;
+            font-size: 13px;
+            color: #374151;
+        }
+        input[type="number"], select {
+            width: 100%;
+            padding: 7px 9px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            font-size: 13px;
+            background: #fafbfd;
+            transition: border-color 0.15s, box-shadow 0.15s;
+            font-family: inherit;
+            color: var(--text);
+        }
+        input[type="number"]:focus, select:focus {
+            outline: none;
+            border-color: var(--primary-light);
+            box-shadow: 0 0 0 3px rgba(74,118,168,0.15);
+            background: white;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin: 4px 0 0 0;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 5px;
+            background: linear-gradient(to right, var(--primary-light) 0%, var(--primary-light) var(--pct, 50%), #e3e8ef var(--pct, 50%), #e3e8ef 100%);
+            border-radius: 4px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            background: white;
+            border: 2px solid var(--primary-light);
+            cursor: pointer;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+            transition: transform 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+        input[type="range"]::-moz-range-thumb {
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            background: white;
+            border: 2px solid var(--primary-light);
+            cursor: pointer;
+        }
+        .value-display {
+            font-weight: 700;
+            color: var(--primary-light);
+            float: right;
+            font-size: 13px;
+            background: rgba(74,118,168,0.08);
+            padding: 1px 8px;
+            border-radius: 10px;
+        }
+
+        /* Two-column input rows */
+        .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        /* Middle Column */
+        .visualization-column { display: flex; flex-direction: column; gap: 18px; grid-column: 2 / 3; }
+        .visualization-panel { flex: 1; min-height: 350px; }
+        .meridional-panel { flex: 1.5; min-height: 400px; }
+        .triangles-row { display: flex; gap: 12px; padding: 12px; }
+        .triangle-subpanel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 6px;
+            background-color: #fcfdfe;
+            min-height: 280px;
+        }
+        .triangle-title {
+            font-weight: 600;
+            text-align: center;
+            margin: 4px 0 6px 0;
+            color: #374151;
+            font-size: 13px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid var(--line-soft);
+        }
+        .canvas-container { flex: 1; position: relative; width: 100%; min-height: 240px; }
+        .triangle-canvas {
+            background-color: #fdfdfe;
+            border-radius: 5px;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* 3D panel sits below the 2-view row, same height */
+        .threed-panel { min-height: 0; }
+        .threed-row { display: flex; gap: 12px; padding: 12px; }
+        .threed-subpanel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 6px;
+            background-color: #fcfdfe;
+        }
+        #container3D { flex: 1; border-radius: 5px; cursor: grab; background:#fdfdfe; min-height: 280px; }
+
+        /* Text-box companion sitting directly under each slider */
+        .slider-textbox {
+            display: block;
+            width: 100%;
+            margin-top: 5px;
+            padding: 4px 8px;
+            border: 1px solid var(--line);
+            border-radius: 5px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--primary);
+            background: #f4f7fb;
+            text-align: right;
+            font-family: inherit;
+            box-sizing: border-box;
+            transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+        }
+        .slider-textbox:focus {
+            outline: none;
+            border-color: var(--primary-light);
+            box-shadow: 0 0 0 3px rgba(74,118,168,0.15);
+            background: white;
+        }
+        .slider-textbox.out-of-range {
+            border-color: var(--warn-soft);
+            background: #fff8e6;
+            color: #92670a;
+        }
+
+        /* Parameter advice tooltip panel */
+        .param-advice {
+            display: none;
+            margin-top: 4px;
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-size: 11.5px;
+            line-height: 1.5;
+            border-left: 3px solid var(--primary-light);
+            background: #f0f5ff;
+            color: #2a3f6e;
+        }
+        .param-advice.show { display: block; }
+        .param-advice.warn {
+            border-left-color: var(--warn-soft);
+            background: #fff8e6;
+            color: #7a5800;
+        }
+        .param-advice.severe {
+            border-left-color: var(--warn);
+            background: #fdecec;
+            color: #8a2424;
+        }
+
+        /* Results */
+        .results-list, .dimensions-list { list-style: none; padding: 0; margin: 0; }
+        .results-list li, .dimensions-list li {
+            margin-bottom: 6px;
+            font-size: 13px;
+            border-bottom: 1px dashed var(--line);
+            padding: 5px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .result-label { color: #4b5563; font-weight: 500; }
+        .result-value { color: var(--text); font-weight: 700; text-align: right; }
+        .highlight-res { color: var(--warn); font-size: 14px; }
+        .mach-badge {
+            display: inline-block;
+            padding: 1px 7px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 700;
+            margin-left: 6px;
+            color: white;
+        }
+        .mach-subsonic { background: var(--accent); }
+        .mach-high { background: var(--warn-soft); }
+        .mach-transonic { background: var(--warn); }
+        .mach-supersonic { background: #8b2c2c; }
+
+        /* Warning banner */
+        .design-warnings {
+            margin-top: 10px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            border-left: 3px solid var(--warn-soft);
+            background: #fff8e6;
+            color: #92670a;
+            display: none;
+        }
+        .design-warnings.show { display: block; }
+        .design-warnings.severe {
+            border-left-color: var(--warn);
+            background: #fdecec;
+            color: #8a2424;
+        }
+        .design-warnings ul { margin: 4px 0 0 18px; padding: 0; }
+        .design-warnings li { margin: 2px 0; }
+
+        /* Table */
+        .vel-table { width: 100%; text-align: center; border-collapse: collapse; font-size: 12.5px; margin-bottom: 10px; }
+        .vel-table th {
+            background: var(--line-soft);
+            padding: 7px 4px;
+            border-bottom: 2px solid var(--line);
+            color: #374151;
+            font-weight: 600;
+        }
+        .vel-table td { padding: 6px 4px; border-bottom: 1px solid var(--line-soft); color: #4b5563; }
+        .vel-table tr:hover td { background-color: #f8fafc; }
+        .vel-table td:first-child { font-weight: 700; color: var(--primary); }
+
+        /* Parametric Study */
+        .study-plot { grid-column: 1 / 4; margin-top: 4px; }
+        .plots-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding: 14px; }
+        .plot-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            background: #fcfdfe;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 10px;
+        }
+        .plot-title {
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #374151;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        #chartTooltip {
+            position: absolute;
+            display: none;
+            background: rgba(25, 30, 40, 0.96);
+            color: white;
+            padding: 9px 13px;
+            border-radius: 6px;
+            pointer-events: none;
+            font-size: 12.5px;
+            z-index: 100;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+
+        /* Theory */
+        .theory-section { grid-column: 1 / 4; margin-top: 4px; }
+        .theory-section .panel-body { padding: 24px; line-height: 1.6; color: var(--text); font-size: 14px; }
+        .theory-section h2 { color: var(--primary); margin: 0 0 14px 0; font-size: 20px; }
+        .theory-section h4 { color: var(--accent-dark); margin: 18px 0 6px 0; font-size: 15px; font-weight: 700; }
+        .theory-section h4:first-child { margin-top: 0; }
+        .theory-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+        .math-box {
+            background: linear-gradient(to right, #f8fafc, #f1f5f9);
+            padding: 10px 14px;
+            border-left: 3px solid var(--primary-light);
+            font-family: 'Cambria Math', 'Times New Roman', serif;
+            font-size: 14px;
+            margin: 8px 0;
+            border-radius: 0 6px 6px 0;
+            overflow-x: auto;
+        }
+
+        /* Fluid properties chip */
+        .fluid-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+            font-size: 11.5px;
+        }
+        .fluid-chip {
+            background: var(--line-soft);
+            padding: 2px 8px;
+            border-radius: 8px;
+            color: var(--muted);
+        }
+        .fluid-chip strong { color: var(--primary); font-weight: 600; }
+
+        @media (max-width: 1100px) {
+            .container { grid-template-columns: 1fr; }
+            .visualization-column { grid-column: 1; }
+            .plots-grid { grid-template-columns: 1fr; }
+            .theory-grid { grid-template-columns: 1fr; }
+        }
+
+        /* === KPI Highlight Frame === */
+        .kpi-frame {
+            margin: 14px 0 6px 0;
+            padding: 14px 16px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #fef9c3 0%, #fde68a 60%, #fcd34d 100%);
+            border: 1.5px solid #d4a72c;
+            box-shadow: 0 2px 8px rgba(212,167,44,0.18), inset 0 1px 0 rgba(255,255,255,0.6);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+        .kpi-cell {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .kpi-cell + .kpi-cell {
+            border-left: 1.5px dashed rgba(120, 80, 0, 0.35);
+            padding-left: 10px;
+        }
+        .kpi-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #78580a;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .kpi-value {
+            font-size: 22px;
+            font-weight: 800;
+            color: #4a3608;
+            letter-spacing: -0.3px;
+            font-variant-numeric: tabular-nums;
+        }
+        .kpi-unit {
+            font-size: 12px;
+            color: #78580a;
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        /* === Action Toolbar === */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid var(--line);
+        }
+        .btn {
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 8px 10px;
+            border: 1px solid var(--line);
+            background: white;
+            color: var(--text);
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .btn:hover {
+            border-color: var(--primary-light);
+            background: #f8fafc;
+            box-shadow: 0 1px 3px rgba(74,118,168,0.15);
+        }
+        .btn-primary {
+            background: var(--grad-green);
+            color: white;
+            border-color: transparent;
+        }
+        .btn-primary:hover {
+            filter: brightness(1.08);
+            box-shadow: 0 2px 6px rgba(90,158,110,0.35);
+        }
+        .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+        /* === Preset dropdown decoration === */
+        .preset-row { display: flex; gap: 8px; align-items: end; }
+        .preset-row .input-group { flex: 1; margin-bottom: 0; }
+        .preset-row .btn { flex: 0 0 auto; min-width: 70px; }
+
+        /* === Operating-point history dot === */
+        .history-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            color: var(--muted);
+            user-select: none;
+            cursor: pointer;
+            margin-left: auto;
+        }
+        .history-toggle input { margin: 0; }
+
+        /* === Print styles === */
+        @media print {
+            body { background: white !important; padding: 8mm; font-size: 11px; }
+            .toolbar, #fileLoader { display: none !important; }
+            .panel { box-shadow: none; border: 1px solid #999; page-break-inside: avoid; }
+            .panel-header { background: #4a76a8 !important; -webkit-print-color-adjust: exact; color-adjust: exact; }
+            .results-header { background: #5a9e6e !important; }
+            .study-header { background: #557294 !important; }
+            .theory-header { background: #6b5b95 !important; }
+            .kpi-frame {
+                background: #fef9c3 !important;
+                -webkit-print-color-adjust: exact; color-adjust: exact;
+            }
+            .container { grid-template-columns: 360px 1fr 360px !important; }
+            h1 { color: #1e3a8a !important; }
+            .study-plot, .theory-section { page-break-before: auto; }
+            input[type="range"] { display: none; }
+            .value-display { background: transparent !important; }
+        }
+    </style>
+</head>
+<body>
+
+<h1>Centrifugal Compressor Preliminary Design Tool</h1>
+<div class="subtitle">
+    Developed by Prof. Antonios Tourlidakis, University of Western Macedonia, Greece<br>
+    Email: <a href="mailto:atourlidakis@uowm.gr">atourlidakis@uowm.gr</a>
+</div>
+
+<div id="chartTooltip"></div>
+
+<div class="container">
+    <!-- ============ LEFT: INPUTS ============ -->
+    <div class="panel">
+        <div class="panel-header"><span class="icon"></span>Design Inputs</div>
+        <div class="panel-body">
+
+            <h3>Quick Start</h3>
+            <div class="preset-row">
+                <div class="input-group">
+                    <label>Design Preset</label>
+                    <select id="preset" onchange="applyPreset()">
+                        <option value="custom" selected>— Custom —</option>
+                        <option value="auto_turbo">Automotive turbocharger (air)</option>
+                        <option value="aero_apu">Aero APU compressor (air)</option>
+                        <option value="industrial">Industrial process (air)</option>
+                        <option value="ng_pipeline">Natural-gas pipeline boost</option>
+                        <option value="co2_supercrit">Supercritical CO₂ test rig</option>
+                        <option value="he_cryo">Cryogenic helium circulator</option>
+                        <option value="r134a_chiller">R-134a chiller compressor</option>
+                    </select>
+                </div>
+                <button class="btn" onclick="resetDefaults()" title="Reset all inputs to factory defaults">↺ Reset</button>
+            </div>
+
+            <h3>Working Fluid &amp; Inlet Conditions</h3>
+            <div class="input-group">
+                <label>Working Fluid</label>
+                <select id="fluid" onchange="onFluidChange()">
+                    <option value="air" selected>Air (ideal gas)</option>
+                    <option value="n2">Nitrogen (N₂)</option>
+                    <option value="co2">Carbon Dioxide (CO₂)</option>
+                    <option value="ch4">Methane / Natural Gas (CH₄)</option>
+                    <option value="he">Helium (He)</option>
+                    <option value="h2">Hydrogen (H₂)</option>
+                    <option value="ar">Argon (Ar)</option>
+                    <option value="r134a">R-134a refrigerant</option>
+                    <option value="r1234yf">R-1234yf refrigerant</option>
+                    <option value="steam">Steam (superheated, approx.)</option>
+                    <option value="custom">Custom...</option>
+                </select>
+                <div class="fluid-info">
+                    <span class="fluid-chip">R = <strong id="chip_R">287.05</strong> J/kg·K</span>
+                    <span class="fluid-chip">cp = <strong id="chip_Cp">1005</strong> J/kg·K</span>
+                    <span class="fluid-chip">γ = <strong id="chip_g">1.40</strong></span>
+                </div>
+            </div>
+            <div id="custom_fluid_box" style="display:none;">
+                <div class="input-row">
+                    <div class="input-group">
+                        <label>R [J/kg·K]</label>
+                        <input type="number" id="cust_R" step="0.1" value="287.05" oninput="safeUpdate()">
+                    </div>
+                    <div class="input-group">
+                        <label>γ (cp/cv)</label>
+                        <input type="number" id="cust_g" step="0.01" value="1.40" oninput="safeUpdate()">
+                    </div>
+                </div>
+            </div>
+            <div class="input-row">
+                <div class="input-group">
+                    <label>Inlet Total Temp T₀₁ [K]</label>
+                    <input type="number" id="T01" step="1" value="288.15" oninput="safeUpdate()">
+                </div>
+                <div class="input-group">
+                    <label>Inlet Total Pres. P₀₁ [kPa]</label>
+                    <input type="number" id="P01" step="1" value="101.325" oninput="safeUpdate()">
+                </div>
+            </div>
+
+            <h3>Thermodynamic Requirements</h3>
+            <div class="input-group">
+                <label>Pressure Ratio (PR<sub>t-t</sub>) <span id="pr_val" class="value-display">4.0</span></label>
+                <input type="range" id="pr" min="1.01" max="10" step="0.01" value="4.0" oninput="safeUpdate()">
+                <input type="number" id="pr_tb" class="slider-textbox" value="4.0" step="0.01" onchange="applyTextbox('pr')" onkeydown="if(event.key==='Enter')applyTextbox('pr')">
+                <div class="param-advice" id="adv_pr">Typical single-stage centrifugal: <b>2–5</b>. Above ~5 multistage or intercooling is usually needed. High PR raises tip-speed requirements and discharge temperature.</div>
+            </div>
+            <div class="input-group">
+                <label>Mass Flow Rate (ṁ) [kg/s] <span id="massflow_val" class="value-display">2.5</span></label>
+                <input type="range" id="massflow" min="0.05" max="100" step="0.05" value="2.5" oninput="safeUpdate()">
+                <input type="number" id="massflow_tb" class="slider-textbox" value="2.5" step="0.05" onchange="applyTextbox('massflow')" onkeydown="if(event.key==='Enter')applyTextbox('massflow')">
+                <div class="param-advice" id="adv_massflow">Very low ṁ yields small wheel dimensions, raising leakage sensitivity. Very high ṁ at fixed speed gives a large, slow wheel — check specific speed Nₛ stays in the centrifugal range (0.1–0.8 rad).</div>
+            </div>
+            <div class="input-group">
+                <label>Rotating Speed (N) [RPM] <span id="speed_val" class="value-display">45000</span></label>
+                <input type="range" id="speed" min="1000" max="150000" step="100" value="45000" oninput="safeUpdate()">
+                <input type="number" id="speed_tb" class="slider-textbox" value="45000" step="100" onchange="applyTextbox('speed')" onkeydown="if(event.key==='Enter')applyTextbox('speed')">
+                <div class="param-advice" id="adv_speed">Higher N gives a smaller, lighter wheel but raises tip-speed Mach M<sub>U2</sub> and blade stress. Keep M<sub>U2</sub> &lt; 1.3 for aluminium, &lt; 1.6 for titanium. Inducer relative Mach M<sub>1,rel</sub> &lt; 0.85 is the primary constraint.</div>
+            </div>
+            <div class="input-group">
+                <label>Polytropic Efficiency (η<sub>p</sub>) [%] <span id="etap_val" class="value-display">82</span></label>
+                <input type="range" id="etap" min="55" max="95" step="0.5" value="82" oninput="safeUpdate()">
+                <input type="number" id="etap_tb" class="slider-textbox" value="82" step="0.5" onchange="applyTextbox('etap')" onkeydown="if(event.key==='Enter')applyTextbox('etap')">
+                <div class="param-advice" id="adv_etap">State-of-the-art centrifugal stages achieve η<sub>p</sub> ≈ 84–88 %. Values below 75 % indicate strong losses (high Mach, poor blade geometry). Values above 88 % require careful CFD validation.</div>
+            </div>
+
+            <h3>Geometry &amp; Aero Parameters</h3>
+            <div class="input-group">
+                <label>Inlet Pre-whirl (α₁) [deg] <span id="alpha1_val" class="value-display">0</span></label>
+                <input type="range" id="alpha1" min="-45" max="70" step="0.5" value="0" oninput="safeUpdate()">
+                <input type="number" id="alpha1_tb" class="slider-textbox" value="0" step="0.5" onchange="applyTextbox('alpha1')" onkeydown="if(event.key==='Enter')applyTextbox('alpha1')">
+                <div class="param-advice" id="adv_alpha1">Zero pre-whirl (α₁=0) is standard. Co-rotating pre-whirl (α₁&gt;0) reduces blade loading and M<sub>1,rel</sub> at the cost of Euler work. Counter-rotating (α₁&lt;0) increases work but raises inducer Mach — avoid unless carefully designed.</div>
+            </div>
+            <div class="input-group">
+                <label>Flow Coefficient (φ₂ = C<sub>r2</sub>/U₂) <span id="phi2_val" class="value-display">0.30</span></label>
+                <input type="range" id="phi2" min="0.05" max="0.6" step="0.005" value="0.30" oninput="safeUpdate()">
+                <input type="number" id="phi2_tb" class="slider-textbox" value="0.30" step="0.005" onchange="applyTextbox('phi2')" onkeydown="if(event.key==='Enter')applyTextbox('phi2')">
+                <div class="param-advice" id="adv_phi2">Optimum range: <b>0.22–0.35</b>. Below 0.20 the impeller becomes very narrow (b₂/D₂ &lt; 0.02), risking high friction and leakage. Above 0.40 the wheel is wide and the impeller axial length grows rapidly.</div>
+            </div>
+            <div class="input-group">
+                <label>Backsweep Angle (β₂) [deg] <span id="beta2_val" class="value-display">30</span></label>
+                <input type="range" id="beta2" min="0" max="70" step="0.5" value="30" oninput="safeUpdate()">
+                <input type="number" id="beta2_tb" class="slider-textbox" value="30" step="0.5" onchange="applyTextbox('beta2')" onkeydown="if(event.key==='Enter')applyTextbox('beta2')">
+                <div class="param-advice" id="adv_beta2">Practical range: <b>25–50°</b> from radial. Higher backsweep improves surge margin and flattens the pressure-rise curve, at the cost of reduced work per stage (needs higher U₂). Radial blades (β₂=0) give maximum work but poor off-design stability.</div>
+            </div>
+            <div class="input-group">
+                <label>Number of Blades (Z) <span id="z_val" class="value-display">17</span></label>
+                <input type="range" id="z" min="5" max="35" step="1" value="17" oninput="safeUpdate()">
+                <input type="number" id="z_tb" class="slider-textbox" value="17" step="1" onchange="applyTextbox('z')" onkeydown="if(event.key==='Enter')applyTextbox('z')">
+                <div class="param-advice" id="adv_z">Typical: <b>12–22 blades</b>. More blades raise slip factor (better guidance) but increase blockage and friction. Fewer blades reduce friction but lower σ and can cause flow separation. Interdigitated splitter blades (not modelled here) are often used for Z &lt; 12 at high tip-speed.</div>
+            </div>
+            <div class="input-row">
+                <div class="input-group">
+                    <label>Hub-to-tip ratio (ν)</label>
+                    <input type="number" id="nu" step="0.01" value="0.35" oninput="safeUpdate()">
+                </div>
+                <div class="input-group">
+                    <label>Slip Factor Correlation</label>
+                    <select id="slip_model" onchange="safeUpdate()">
+                        <option value="stanitz" selected>Stanitz (1952)</option>
+                        <option value="wiesner">Wiesner (1967)</option>
+                        <option value="stodola">Stodola (classic)</option>
+                        <option value="busemann">Busemann (approx.)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ MIDDLE: VISUALIZATIONS ============ -->
+    <div class="visualization-column">
+        <!-- Row 1: r-z and r-θ views -->
+        <div class="panel visualization-panel meridional-panel">
+            <div class="panel-header"><span class="icon"></span>Impeller Schematics</div>
+            <div class="triangles-row">
+                <div class="triangle-subpanel">
+                    <div class="triangle-title">Meridional View (r-z)</div>
+                    <div class="canvas-container"><canvas id="meridionalSchematic" class="triangle-canvas"></canvas></div>
+                </div>
+                <div class="triangle-subpanel">
+                    <div class="triangle-title">Front View (r-θ)</div>
+                    <div class="canvas-container"><canvas id="frontViewSchematic" class="triangle-canvas"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Row 2: 3D view — same height as the two-view panel above -->
+        <div class="panel visualization-panel meridional-panel threed-panel">
+            <div class="panel-header"><span class="icon"></span>3D Impeller — Click to Pause / Drag to Orbit / Scroll to Zoom</div>
+            <div class="threed-row" style="flex:1;">
+                <div class="threed-subpanel">
+                    <div id="container3D" style="flex:1; min-height:280px;">
+                        <div id="fallback3D" style="padding: 20px; text-align: center; color: #999; display: none;">
+                            <b>3D Library not loaded.</b><br><small>Please check your internet connection.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Row 3: Velocity triangles -->
+        <div class="panel visualization-panel">
+            <div class="panel-header"><span class="icon"></span>Velocity Triangles</div>
+            <div class="triangles-row">
+                <div class="triangle-subpanel">
+                    <div class="triangle-title">Inlet — Mean Section (1)</div>
+                    <div class="canvas-container"><canvas id="inletTriangle" class="triangle-canvas"></canvas></div>
+                </div>
+                <div class="triangle-subpanel">
+                    <div class="triangle-title">Outlet — Tip Section (2)</div>
+                    <div class="canvas-container"><canvas id="outletTriangle" class="triangle-canvas"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ RIGHT: RESULTS ============ -->
+    <div class="panel">
+        <div class="panel-header results-header"><span class="icon"></span>Calculated Design Results</div>
+        <div class="panel-body">
+
+            <h3>Geometric Dimensions</h3>
+            <ul class="dimensions-list">
+                <li><span class="result-label">Outlet Diameter D₂</span> <span id="res_d2" class="result-value highlight-res">---</span></li>
+                <li><span class="result-label">Inlet Tip Diameter D₁t</span> <span id="res_d1t" class="result-value">---</span></li>
+                <li><span class="result-label">Impeller Width b₂</span> <span id="res_b2" class="result-value">---</span></li>
+            </ul>
+
+            <h3>Total Thermodynamic Conditions</h3>
+            <ul class="results-list">
+                <li><span class="result-label">T₀₁ (inlet total temperature)</span> <span id="res_T01" class="result-value">---</span></li>
+                <li><span class="result-label">P₀₁ (inlet total pressure)</span>    <span id="res_P01" class="result-value">---</span></li>
+                <li><span class="result-label">T₀₂ (outlet total temperature)</span><span id="res_T02" class="result-value highlight-res">---</span></li>
+                <li><span class="result-label">P₀₂ (outlet total pressure)</span>   <span id="res_P02" class="result-value highlight-res">---</span></li>
+            </ul>
+
+            <h3>Velocity Summary</h3>
+            <table class="vel-table">
+                <tr>
+                    <th>Stn</th>
+                    <th>U <br><small>(m/s)</small></th>
+                    <th>C <br><small>(m/s)</small></th>
+                    <th>W <br><small>(m/s)</small></th>
+                    <th>α <br><small>(°)</small></th>
+                    <th>β <br><small>(°)</small></th>
+                </tr>
+                <tr><td>1</td><td id="tbl_u1"></td><td id="tbl_c1"></td><td id="tbl_w1"></td><td id="tbl_a1"></td><td id="tbl_b1"></td></tr>
+                <tr><td>2</td><td id="tbl_u2"></td><td id="tbl_c2"></td><td id="tbl_w2"></td><td id="tbl_a2"></td><td id="tbl_b2"></td></tr>
+            </table>
+            <ul class="results-list">
+                <li><span class="result-label">W₂ / W₁ (De Haller, ≥0.72)</span> <span id="res_w_ratio" class="result-value highlight-res">---</span></li>
+                <li><span class="result-label">C₂ / C₁ ratio</span> <span id="res_c_ratio" class="result-value">---</span></li>
+            </ul>
+
+            <h3>Mach Number Analysis</h3>
+            <ul class="results-list">
+                <li><span class="result-label">M₁ (absolute, inlet)</span> <span id="res_M1" class="result-value">---</span></li>
+                <li><span class="result-label">M<sub>1,rel</sub> (relative at tip)</span> <span id="res_M1rel" class="result-value">---</span></li>
+                <li><span class="result-label">M₂ (absolute, outlet)</span> <span id="res_M2" class="result-value">---</span></li>
+                <li><span class="result-label">M<sub>2,rel</sub> (relative, outlet)</span> <span id="res_M2rel" class="result-value">---</span></li>
+                <li><span class="result-label">M<sub>U2</sub> (tip-speed Mach)</span> <span id="res_MU2" class="result-value">---</span></li>
+            </ul>
+            <div id="design_warnings" class="design-warnings"></div>
+
+            <h3>Performance &amp; Losses</h3>
+            <ul class="results-list">
+                <li><span class="result-label">Specific Speed N<sub>s</sub></span> <span id="res_ns" class="result-value">---</span></li>
+                <li><span class="result-label">Specific Diameter D<sub>s</sub></span> <span id="res_ds" class="result-value">---</span></li>
+                <li><span class="result-label">Slip Factor σ (<span id="slip_name">Stanitz</span>)</span> <span id="res_slip" class="result-value">---</span></li>
+                <li><span class="result-label">Euler Specific Work</span> <span id="res_euler" class="result-value">---</span></li>
+                <li><span class="result-label">Isentropic Work Δh<sub>is</sub></span> <span id="res_his" class="result-value">---</span></li>
+                <li><span class="result-label">Polytropic Efficiency η<sub>p</sub></span> <span id="res_etap" class="result-value">---</span></li>
+                <li><span class="result-label">Aero Loss</span> <span id="res_loss_aero" class="result-value" style="color:var(--warn)">---</span></li>
+                <li><span class="result-label">Disk Friction Loss</span> <span id="res_loss_df" class="result-value" style="color:var(--warn)">---</span></li>
+            </ul>
+
+            <!-- Highlighted KPI frame for headline numbers -->
+            <div class="kpi-frame">
+                <div class="kpi-cell">
+                    <div class="kpi-label">Shaft Power</div>
+                    <div class="kpi-value" id="kpi_power">---</div>
+                    <div class="kpi-unit" id="kpi_power_unit">kW</div>
+                </div>
+                <div class="kpi-cell">
+                    <div class="kpi-label">Isen. Efficiency</div>
+                    <div class="kpi-value" id="kpi_eta">---</div>
+                    <div class="kpi-unit">% (total-to-total)</div>
+                </div>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="toolbar">
+                <button class="btn btn-primary" onclick="exportExcel()" title="Export inputs and full results to an .xlsx file">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+                    Excel
+                </button>
+                <button class="btn" onclick="exportJSON()" title="Save design as JSON file">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+                    Save
+                </button>
+                <button class="btn" onclick="document.getElementById('fileLoader').click()" title="Load design from JSON file">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                    Load
+                </button>
+                <button class="btn" onclick="window.print()" title="Print or save as PDF">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                    Print
+                </button>
+                <input type="file" id="fileLoader" accept=".json" style="display:none" onchange="importJSON(event)">
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ PARAMETRIC STUDIES ============ -->
+    <div class="panel study-plot">
+        <div class="panel-header study-header"><span class="icon"></span>Parametric Studies &amp; Cordier Validation</div>
+        <div class="plots-grid">
+            <div class="plot-wrapper">
+                <div class="plot-title" id="titleBeta">Effect of Backsweep Angle (β₂)</div>
+                <canvas id="plotCanvasBeta" class="triangle-canvas" style="max-width: 480px; aspect-ratio: 1/1; cursor: crosshair;"></canvas>
+            </div>
+            <div class="plot-wrapper">
+                <div class="plot-title" id="titleZ">Effect of Blade Number (Z)</div>
+                <canvas id="plotCanvasZ" class="triangle-canvas" style="max-width: 480px; aspect-ratio: 1/1; cursor: crosshair;"></canvas>
+            </div>
+            <div class="plot-wrapper">
+                <div class="plot-title">Cordier Diagram Validation</div>
+                <canvas id="cordierCanvas" class="triangle-canvas" style="max-width: 480px; aspect-ratio: 1/1;"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ THEORY ============ -->
+    <div class="panel theory-section">
+        <div class="panel-header theory-header"><span class="icon"></span>Design Theory &amp; Calculation Procedure</div>
+        <div class="panel-body">
+        <div class="theory-grid">
+            <div>
+                <h4>1. Thermodynamic Requirements &amp; Specific Work</h4>
+                <p>The preliminary design process is driven by the required total-to-total pressure ratio (PR<sub>t-t</sub>). Using the isentropic gas relations, the ideal specific work (Δh<sub>is</sub>) is calculated:</p>
+                <div class="math-box">
+                    Δh<sub>is</sub> = c<sub>p</sub> · T<sub>01</sub> · [ (PR<sub>t-t</sub>)<sup>(γ-1)/γ</sup> − 1 ]
+                </div>
+                <p>Accounting for the polytropic efficiency (η<sub>p</sub>), the total required specific work transferred to the fluid is modelled via the isentropic relationship:</p>
+                <div class="math-box">
+                    w<sub>req</sub> = c<sub>p</sub> · T<sub>01</sub> · [ (PR<sub>t-t</sub>)<sup>(γ-1)/(γ·η<sub>p</sub>)</sup> − 1 ]
+                </div>
+                <p>The thermodynamic constants c<sub>p</sub>, R and γ depend on the selected working fluid (air, refrigerants, hydrocarbons, light gases). All downstream calculations — speed of sound, density, Mach number — propagate from this choice.</p>
+
+                <h4>2. Pre-Whirl and Euler Work</h4>
+                <p>The Euler equation: w<sub>req</sub> = U₂·C<sub>u2</sub> − U₁·C<sub>u1</sub>. If pre-whirl (α₁) is introduced, the inlet flow has a tangential component (C<sub>u1</sub> = C<sub>m1</sub>·tan(α₁)). The work added by the impeller at the outlet must adjust:</p>
+                <div class="math-box">
+                    w<sub>out_target</sub> = w<sub>req</sub> + (U₁ · C<sub>u1</sub>)
+                </div>
+
+                <h4>3. Sizing the Impeller Outlet (D₂)</h4>
+                <p>Substituting the kinematic relations (φ₂, β₂, σ) into w<sub>out_target</sub> = U₂·C<sub>u2</sub>:</p>
+                <div class="math-box">
+                    w<sub>out_target</sub> = U₂² · σ · [1 − φ₂ · tan(β₂)]<br><br>
+                    ∴ U₂ = √{ w<sub>out_target</sub> / ( σ · [1 − φ₂ · tan(β₂)] ) }<br><br>
+                    D₂ = 2 · U₂ / ω
+                </div>
+
+                <h4>4. Mach Number Diagnostics</h4>
+                <p>Using static temperature recovered from the energy equation, the local speed of sound a = √(γ·R·T) is evaluated at stations 1 and 2. Four Mach numbers are reported:</p>
+                <div class="math-box">
+                    M₁ = C₁ / a₁,&nbsp;&nbsp; M<sub>1,rel</sub> = W₁<sub>tip</sub> / a₁<br>
+                    M₂ = C₂ / a₂,&nbsp;&nbsp; M<sub>2,rel</sub> = W₂ / a₂
+                </div>
+                <p>Design guidelines: M<sub>1,rel</sub> &lt; 0.85 is desirable for high efficiency; 0.85–1.0 indicates transonic risk; &gt;1.0 implies a transonic/supersonic inducer requiring careful blade design. M₂ governs diffuser design.</p>
+            </div>
+
+            <div>
+                <h4>5. Slip Factor Correlations</h4>
+                <p>Due to the relative eddy in the blade passages, the fluid does not perfectly follow the blade angle. Four classical correlations are available:</p>
+                <div class="math-box">
+                    <strong>Stanitz (1952):</strong> σ = 1 − 0.63π / Z &nbsp;<em>(weak β₂ dependence)</em><br>
+                    <strong>Wiesner (1967):</strong> σ = 1 − √cos(β₂) / Z<sup>0.7</sup><br>
+                    <strong>Stodola:</strong> σ = 1 − π·sin(β₂_blade) / Z<br>
+                    <strong>Busemann (approx.):</strong> empirical fit, 2-D potential flow
+                </div>
+                <p>Note: convention here β₂ is measured from the radial direction (backsweep). Wiesner is the most widely used industrial correlation for radial/backswept impellers.</p>
+
+                <h4>6. Empirical Loss Models</h4>
+                <p>Total shaft power must overcome the aerodynamic work plus parasitic losses. Disk friction (P<sub>df</sub>) represents the drag of the backplate spinning in the compressed gas:</p>
+                <div class="math-box">
+                    P<sub>df</sub> = 0.004 · ρ₂ · ω³ · (D₂/2)<sup>5</sup><br><br>
+                    P<sub>shaft</sub> = [ (ṁ · w<sub>req</sub>) + P<sub>df</sub> ] / η<sub>mech</sub>
+                </div>
+
+                <h4>7. Cordier / Baljé Diagram Validation</h4>
+                <p>To validate the plausibility of the geometry, the operating point is mapped on a Cordier diagram using Specific Speed (N<sub>s</sub>) and Specific Diameter (D<sub>s</sub>). High-efficiency centrifugal compressors fall along an empirical optimum curve.</p>
+                <div class="math-box">
+                    N<sub>s</sub> = ω · √Q / (Δh<sub>is</sub>)<sup>0.75</sup><br>
+                    D<sub>s</sub> = D₂ · (Δh<sub>is</sub>)<sup>0.25</sup> / √Q
+                </div>
+                <p>The volume flow Q = ṁ / ρ₁ uses the inlet density derived from the user-defined T₀₁ and P₀₁ and the fluid properties.</p>
+            </div>
+        </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ============================================================
+    //  FLUID PROPERTY DATABASE
+    //  Average cp, gamma, R values typical of compressor inlets.
+    //  R [J/kg·K], cp [J/kg·K], gamma = cp/cv
+    // ============================================================
+    const FLUIDS = {
+        air:     { name: 'Air',           R: 287.05, Cp: 1005,  g: 1.40 },
+        n2:      { name: 'Nitrogen',      R: 296.80, Cp: 1040,  g: 1.40 },
+        co2:     { name: 'CO₂',           R: 188.92, Cp: 846,   g: 1.289 },
+        ch4:     { name: 'Methane',       R: 518.28, Cp: 2220,  g: 1.305 },
+        he:      { name: 'Helium',        R: 2077.0, Cp: 5193,  g: 1.667 },
+        h2:      { name: 'Hydrogen',      R: 4124.0, Cp: 14310, g: 1.405 },
+        ar:      { name: 'Argon',         R: 208.13, Cp: 520,   g: 1.667 },
+        r134a:   { name: 'R-134a',        R: 81.49,  Cp: 920,   g: 1.105 },
+        r1234yf: { name: 'R-1234yf',      R: 73.00,  Cp: 880,   g: 1.095 },
+        steam:   { name: 'Steam (superht)', R: 461.5, Cp: 2010, g: 1.30 },
+        custom:  { name: 'Custom',        R: 287.05, Cp: 1005,  g: 1.40 }
+    };
+
+    // Active properties (refreshed at every calculation)
+    let R = 287.05, Cp = 1005, gamma = 1.4;
+    let T01 = 288.15;     // K
+    let P01 = 101325;     // Pa
+    const eta_mech = 0.98;
+
+    // ============================================================
+    //  DESIGN PRESETS
+    //  Each preset configures fluid, inlet conditions and aero inputs
+    //  toward a realistic regime for that application class.
+    // ============================================================
+    const PRESETS = {
+        auto_turbo: {
+            label: 'Automotive turbocharger',
+            fluid: 'air', T01: 313, P01: 101.325,
+            pr: 2.8, massflow: 0.18, speed: 130000,
+            alpha1: 0, phi2: 0.32, beta2: 35, z: 11, etap: 78, nu: 0.40,
+            slip: 'wiesner'
+        },
+        aero_apu: {
+            label: 'Aero APU',
+            fluid: 'air', T01: 288.15, P01: 101.325,
+            pr: 4.0, massflow: 2.5, speed: 45000,
+            alpha1: 0, phi2: 0.30, beta2: 30, z: 17, etap: 82, nu: 0.35,
+            slip: 'stanitz'
+        },
+        industrial: {
+            label: 'Industrial process',
+            fluid: 'air', T01: 298, P01: 101.325,
+            pr: 3.5, massflow: 8.0, speed: 22000,
+            alpha1: 0, phi2: 0.28, beta2: 40, z: 19, etap: 84, nu: 0.32,
+            slip: 'wiesner'
+        },
+        ng_pipeline: {
+            label: 'Natural-gas pipeline',
+            fluid: 'ch4', T01: 310, P01: 4500,
+            pr: 1.4, massflow: 50.0, speed: 11000,
+            alpha1: 0, phi2: 0.26, beta2: 45, z: 19, etap: 85, nu: 0.30,
+            slip: 'wiesner'
+        },
+        co2_supercrit: {
+            label: 'sCO₂ test rig',
+            fluid: 'co2', T01: 320, P01: 7600,
+            pr: 2.5, massflow: 3.0, speed: 75000,
+            alpha1: 0, phi2: 0.32, beta2: 35, z: 15, etap: 80, nu: 0.35,
+            slip: 'wiesner'
+        },
+        he_cryo: {
+            label: 'Cryogenic He circulator',
+            fluid: 'he', T01: 80, P01: 200,
+            pr: 1.6, massflow: 0.5, speed: 30000,
+            alpha1: 0, phi2: 0.30, beta2: 25, z: 13, etap: 76, nu: 0.40,
+            slip: 'stanitz'
+        },
+        r134a_chiller: {
+            label: 'R-134a chiller',
+            fluid: 'r134a', T01: 280, P01: 350,
+            pr: 3.2, massflow: 4.0, speed: 18000,
+            alpha1: 0, phi2: 0.28, beta2: 40, z: 17, etap: 82, nu: 0.32,
+            slip: 'wiesner'
+        }
+    };
+
+    // Factory defaults (matches initial HTML values)
+    const DEFAULTS = {
+        fluid: 'air', T01: 288.15, P01: 101.325,
+        pr: 4.0, massflow: 2.5, speed: 45000,
+        alpha1: 0, phi2: 0.30, beta2: 30, z: 17, etap: 82, nu: 0.35,
+        slip: 'stanitz'
+    };
+
+    function applyPreset() {
+        const key = document.getElementById('preset').value;
+        if (key === 'custom') return;
+        const p = PRESETS[key];
+        if (!p) return;
+        applyStateObject(p);
+    }
+
+    function resetDefaults() {
+        document.getElementById('preset').value = 'custom';
+        applyStateObject(DEFAULTS);
+    }
+
+    function applyStateObject(s) {
+        document.getElementById('fluid').value    = s.fluid;
+        document.getElementById('T01').value      = s.T01;
+        document.getElementById('P01').value      = s.P01;
+        document.getElementById('pr').value       = s.pr;
+        document.getElementById('massflow').value = s.massflow;
+        document.getElementById('speed').value    = s.speed;
+        document.getElementById('alpha1').value   = s.alpha1;
+        document.getElementById('phi2').value     = s.phi2;
+        document.getElementById('beta2').value    = s.beta2;
+        document.getElementById('z').value        = s.z;
+        document.getElementById('etap').value     = s.etap;
+        document.getElementById('nu').value       = s.nu;
+        document.getElementById('slip_model').value = s.slip;
+        // Hide custom-fluid box unless needed
+        document.getElementById('custom_fluid_box').style.display =
+            (s.fluid === 'custom') ? 'block' : 'none';
+        syncTextboxes();
+        safeUpdate();
+    }
+
+    // Captured at every calculation for export
+    let lastDesign = null;
+
+    // ============================================================
+    //  EXPORT / IMPORT
+    // ============================================================
+    function exportExcel() {
+        if (!lastDesign) { alert('No design data yet — adjust an input first.'); return; }
+        if (typeof XLSX === 'undefined') {
+            alert('Excel library (SheetJS) failed to load. Please check your internet connection.');
+            return;
+        }
+
+        const d = lastDesign;
+        const wb = XLSX.utils.book_new();
+
+        // --- Sheet 1: Inputs ---
+        const inputRows = [
+            ['Centrifugal Compressor Preliminary Design — Inputs'],
+            [],
+            ['Parameter', 'Value', 'Unit', 'Notes'],
+            ['Working fluid',       d.inputs.fluid_name,       '',         d.inputs.fluid_key],
+            ['Gas constant R',      d.inputs.R,                'J/kg·K',   ''],
+            ['Specific heat cp',    d.inputs.Cp,               'J/kg·K',   ''],
+            ['Heat-capacity ratio γ', d.inputs.gamma,          '-',        'cp/cv'],
+            ['Inlet total temp T01', d.inputs.T01_K,           'K',        ''],
+            ['Inlet total pres. P01', d.inputs.P01_kPa,        'kPa',      ''],
+            [],
+            ['Pressure ratio (t-t)', d.inputs.req_PR,          '-',        ''],
+            ['Mass flow ṁ',         d.inputs.massflow_kg_s,    'kg/s',     ''],
+            ['Rotating speed N',    d.inputs.speed_rpm,        'rpm',      ''],
+            ['Polytropic efficiency η_p', d.inputs.eta_p_pct,  '%',        'user input'],
+            [],
+            ['Pre-whirl angle α1',  d.inputs.alpha1_deg,       'deg',      ''],
+            ['Flow coefficient φ2', d.inputs.phi2,             '-',        'Cr2/U2'],
+            ['Backsweep angle β2',  d.inputs.beta2_deg,        'deg',      'from radial'],
+            ['Blade number Z',      d.inputs.Z,                '-',        ''],
+            ['Hub-to-tip ratio ν',  d.inputs.nu,               '-',        ''],
+            ['Slip-factor model',   d.inputs.slip_model,       '',         '']
+        ];
+
+        // --- Sheet 2: Geometry ---
+        const geomRows = [
+            ['Geometric Dimensions'],
+            [],
+            ['Parameter', 'Value', 'Unit'],
+            ['Outlet diameter D2',  d.geometry.D2_m,   'm'],
+            ['Outlet diameter D2',  d.geometry.D2_m*1000, 'mm'],
+            ['Inlet tip diameter D1t', d.geometry.D1t_m, 'm'],
+            ['Inlet hub diameter D1h', d.geometry.D1h_m, 'm'],
+            ['Impeller width b2',   d.geometry.b2_m,   'm'],
+            ['b2/D2 ratio',         d.geometry.b2_m / d.geometry.D2_m, '-']
+        ];
+
+        // --- Sheet 3: Velocity triangles ---
+        const v1 = d.velocities.station_1, v2 = d.velocities.station_2;
+        const velRows = [
+            ['Velocity Triangles'],
+            [],
+            ['Station', 'U (m/s)', 'C (m/s)', 'W (m/s)', 'α (deg)', 'β (deg)',
+             'Cm/Cr (m/s)', 'Cu (m/s)'],
+            ['1 (inlet, mean)',  v1.U, v1.C, v1.W, v1.alpha_deg, v1.beta_deg, v1.Cm, v1.Cu],
+            ['2 (outlet, tip)',  v2.U, v2.C, v2.W, v2.alpha_deg, v2.beta_deg, v2.Cr, v2.Cu],
+            [],
+            ['Ratios'],
+            ['W2/W1 (De Haller, ≥0.72)', d.performance.W2_over_W1],
+            ['C2/C1', d.performance.C2_over_C1]
+        ];
+
+        // --- Sheet 4: Mach numbers ---
+        const machRows = [
+            ['Mach Number Analysis'],
+            [],
+            ['Quantity', 'Value', 'Regime'],
+            ['M1 (absolute, inlet)',           d.mach.M1,     machRegime(d.mach.M1)],
+            ['M1,rel (relative, inducer tip)', d.mach.M1_rel, machRegime(d.mach.M1_rel)],
+            ['M2 (absolute, outlet)',          d.mach.M2,     machRegime(d.mach.M2)],
+            ['M2,rel (relative, outlet)',      d.mach.M2_rel, machRegime(d.mach.M2_rel)],
+            ['MU2 (tip-speed Mach)',           d.mach.MU2,    machRegime(d.mach.MU2)]
+        ];
+
+        // --- Sheet 5: Performance ---
+        const perfRows = [
+            ['Performance & Losses'],
+            [],
+            ['Parameter', 'Value', 'Unit'],
+            ['Specific speed Ns',         d.performance.Ns,             '-'],
+            ['Specific diameter Ds',      d.performance.Ds,             '-'],
+            ['Slip factor σ',             d.performance.sigma,          '-'],
+            ['Polytropic efficiency η_p', d.performance.eta_p_pct,      '%'],
+            ['Isentropic efficiency η_is (t-t)', d.performance.eta_is_pct, '%'],
+            ['Euler specific work',       d.performance.w_euler_kJkg,   'kJ/kg'],
+            ['Isentropic specific work',  d.performance.dh_is_kJkg,     'kJ/kg'],
+            ['Aerodynamic loss',          d.performance.aero_loss_kW,   'kW'],
+            ['Disk-friction loss',        d.performance.disk_friction_kW, 'kW'],
+            ['Total shaft power',         d.performance.shaft_power_kW, 'kW'],
+            ['Total shaft power',         d.performance.shaft_power_hp, 'hp'],
+            [],
+            ['Outlet thermodynamic state'],
+            ['Total temperature T02',     d.performance.T02_K,          'K'],
+            ['Total pressure P02',        d.performance.P02_kPa,        'kPa'],
+            ['Static temperature T2',     d.performance.T2_K,           'K'],
+            ['Static pressure P2',        d.performance.P2_kPa,         'kPa'],
+            ['Inlet density ρ1',          d.performance.rho1_kgm3,      'kg/m³'],
+            ['Outlet density ρ2',         d.performance.rho2_kgm3,      'kg/m³']
+        ];
+
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(inputRows), 'Inputs');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(geomRows),  'Geometry');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(velRows),   'Velocity Triangles');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(machRows),  'Mach Numbers');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(perfRows),  'Performance');
+
+        const stamp = new Date().toISOString().slice(0,10);
+        const pr_lbl = d.inputs.req_PR.toFixed(1).replace('.', 'p');
+        XLSX.writeFile(wb, `CC_design_PR${pr_lbl}_${d.inputs.fluid_key}_${stamp}.xlsx`);
+    }
+
+    function machRegime(M) {
+        if (!isFinite(M)) return '';
+        if (M >= 1.05) return 'supersonic';
+        if (M >= 0.95) return 'transonic';
+        if (M >= 0.80) return 'high subsonic';
+        return 'subsonic';
+    }
+
+    function exportJSON() {
+        const state = collectInputState();
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'cc_design_inputs.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
+    function importJSON(event) {
+        const f = event.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const s = JSON.parse(e.target.result);
+                applyStateObject(s);
+                document.getElementById('preset').value = 'custom';
+            } catch (err) {
+                alert('Failed to read JSON: ' + err.message);
+            }
+        };
+        reader.readAsText(f);
+        event.target.value = ''; // Reset so the same file can be loaded again
+    }
+
+    function collectInputState() {
+        return {
+            fluid:    document.getElementById('fluid').value,
+            T01:      parseFloat(document.getElementById('T01').value),
+            P01:      parseFloat(document.getElementById('P01').value),
+            pr:       parseFloat(document.getElementById('pr').value),
+            massflow: parseFloat(document.getElementById('massflow').value),
+            speed:    parseFloat(document.getElementById('speed').value),
+            alpha1:   parseFloat(document.getElementById('alpha1').value),
+            phi2:     parseFloat(document.getElementById('phi2').value),
+            beta2:    parseFloat(document.getElementById('beta2').value),
+            z:        parseInt(document.getElementById('z').value),
+            etap:     parseFloat(document.getElementById('etap').value),
+            nu:       parseFloat(document.getElementById('nu').value),
+            slip:     document.getElementById('slip_model').value
+        };
+    }
+
+    function getActiveFluid() {
+        const key = document.getElementById('fluid').value;
+        const f = FLUIDS[key];
+        if (key === 'custom') {
+            const R_u = parseFloat(document.getElementById('cust_R').value) || 287.05;
+            const g_u = parseFloat(document.getElementById('cust_g').value) || 1.4;
+            const Cp_u = g_u * R_u / (g_u - 1);
+            return { name: 'Custom', R: R_u, Cp: Cp_u, g: g_u };
+        }
+        return f;
+    }
+
+    function onFluidChange() {
+        const key = document.getElementById('fluid').value;
+        document.getElementById('custom_fluid_box').style.display =
+            (key === 'custom') ? 'block' : 'none';
+        safeUpdate();
+    }
+
+    function refreshFluidChips() {
+        const f = getActiveFluid();
+        document.getElementById('chip_R').innerText = f.R.toFixed(2);
+        document.getElementById('chip_Cp').innerText = f.Cp.toFixed(0);
+        document.getElementById('chip_g').innerText  = f.g.toFixed(3);
+    }
+
+    // ============================================================
+    //  SLIP-FACTOR CORRELATIONS
+    //  beta2_rad here is the backsweep angle measured from RADIAL
+    //  (consistent with the rest of the tool).
+    // ============================================================
+    function slipFactor(model, beta2_rad, Z) {
+        const b = Math.abs(beta2_rad);
+        switch (model) {
+            case 'stanitz': {
+                // Stanitz: weak dependence on beta, classic form for radial
+                return 1 - (0.63 * Math.PI) / Z;
+            }
+            case 'wiesner': {
+                // Wiesner (1967): σ = 1 − √cos(β₂_blade) / Z^0.7
+                return 1 - Math.sqrt(Math.cos(b)) / Math.pow(Z, 0.7);
+            }
+            case 'stodola': {
+                // Stodola: σ = 1 − π·sin(β2_blade)/Z
+                return 1 - (Math.PI * Math.sin(b)) / Z;
+            }
+            case 'busemann': {
+                // Busemann approx — empirical curve fit to potential-flow charts
+                // around 0.78–0.92 for typical 17-blade backswept designs.
+                const base = 1 - (1.98 / Z) * Math.cos(b);
+                return Math.max(0.55, Math.min(0.97, base));
+            }
+            default:
+                return 1 - (0.63 * Math.PI) / Z;
+        }
+    }
+
+    function slipModelLabel(model) {
+        const map = { stanitz: 'Stanitz', wiesner: 'Wiesner',
+                      stodola: 'Stodola', busemann: 'Busemann' };
+        return map[model] || 'Stanitz';
+    }
+
+    // ============================================================
+    //  MACH NUMBER COLOR FLAG
+    // ============================================================
+    function machBadge(M) {
+        if (!isFinite(M)) return '';
+        let cls = 'mach-subsonic', txt = 'subsonic';
+        if (M >= 1.05)      { cls = 'mach-supersonic'; txt = 'supersonic'; }
+        else if (M >= 0.95) { cls = 'mach-transonic';  txt = 'transonic';  }
+        else if (M >= 0.80) { cls = 'mach-high';       txt = 'high';       }
+        return `<span class="mach-badge ${cls}">${txt}</span>`;
+    }
+
+    // ============================================================
+    //  3D SCENE
+    // ============================================================
+    let scene, camera, renderer, bladesGroup, rotorGroup;
+    let isDragging3D = false;
+    let autoRotate3D = true;
+    let prevMouse3D = { x: 0, y: 0 };
+    let mouseDownPos = { x: 0, y: 0 };
+    const dragThreshold = 5;
+
+    function init3D() {
+        const container = document.getElementById('container3D');
+        const fallback = document.getElementById('fallback3D');
+        if (typeof THREE === 'undefined') { fallback.style.display = 'block'; return; }
+
+        try {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xfdfdfe);
+
+            const aspect = container.clientWidth / (container.clientHeight || 250);
+            camera = new THREE.PerspectiveCamera(40, aspect, 0.1, 1000);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight || 250);
+            container.appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.75);
+            dirLight.position.set(20, 50, 50);
+            scene.add(dirLight);
+            const fillLight = new THREE.DirectionalLight(0xffffff, 0.35);
+            fillLight.position.set(-20, -10, 20);
+            scene.add(fillLight);
+
+            container.addEventListener('mousedown', (e) => {
+                isDragging3D = true;
+                mouseDownPos = { x: e.offsetX, y: e.offsetY };
+                prevMouse3D = { x: e.offsetX, y: e.offsetY };
+                container.style.cursor = 'grabbing';
+            });
+            container.addEventListener('mousemove', (e) => {
+                if (isDragging3D && bladesGroup) {
+                    const dx = e.offsetX - prevMouse3D.x;
+                    const dy = e.offsetY - prevMouse3D.y;
+                    bladesGroup.rotation.y += dx * 0.01;
+                    bladesGroup.rotation.x += dy * 0.01;
+                    prevMouse3D = { x: e.offsetX, y: e.offsetY };
+                }
+            });
+            container.addEventListener('mouseup', (e) => {
+                if (isDragging3D) {
+                    isDragging3D = false;
+                    container.style.cursor = 'grab';
+                    const dx = e.offsetX - mouseDownPos.x;
+                    const dy = e.offsetY - mouseDownPos.y;
+                    if (Math.abs(dx) < dragThreshold && Math.abs(dy) < dragThreshold) {
+                        autoRotate3D = !autoRotate3D;
+                    }
+                }
+            });
+            container.addEventListener('mouseleave', () => {
+                isDragging3D = false;
+                container.style.cursor = 'grab';
+            });
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camera.position.z += e.deltaY * 0.005;
+                camera.position.z = Math.max(0.2, Math.min(camera.position.z, 5));
+            });
+            animate3D();
+        } catch (e) {
+            console.error('WebGL Error:', e);
+            fallback.innerHTML = '<b>WebGL Error</b><br><small>3D rendering unavailable.</small>';
+            fallback.style.display = 'block';
+        }
+    }
+
+    function animate3D() {
+        if (typeof THREE === 'undefined' || !scene) return;
+        requestAnimationFrame(animate3D);
+        if (rotorGroup && autoRotate3D && !isDragging3D) rotorGroup.rotation.z += 0.004;
+        if (renderer && camera) renderer.render(scene, camera);
+    }
+
+    function update3D(D1h, D1t, D2, b2, beta1_deg, beta2_deg, Z) {
+        if (typeof THREE === 'undefined' || !scene) return;
+        if (bladesGroup) scene.remove(bladesGroup);
+
+        bladesGroup = new THREE.Group();
+        rotorGroup = new THREE.Group();
+        bladesGroup.add(rotorGroup);
+
+        const r1h = D1h / 2, r1t = D1t / 2, r2 = D2 / 2;
+        const L = 1.4 * r1t;
+        const b1_rad = degToRad(beta1_deg);
+        const b2_rad = degToRad(beta2_deg);
+
+        const hubProfile = [];
+        const hubSteps = 30;
+        hubProfile.push(new THREE.Vector2(0, 0));
+        for (let s = 0; s <= hubSteps; s++) {
+            const t = s / hubSteps;
+            const rH = (1 - t*t) * r1h + t*t * r2;
+            const zH = (2*t - t*t) * L;
+            hubProfile.push(new THREE.Vector2(rH, zH));
+        }
+        hubProfile.push(new THREE.Vector2(0, L));
+
+        const hubGeo = new THREE.LatheGeometry(hubProfile, 64);
+        const hubMat = new THREE.MeshPhongMaterial({
+            color: 0x3182ce, side: THREE.DoubleSide, shininess: 80, specular: 0x444444
+        });
+        const hubMesh = new THREE.Mesh(hubGeo, hubMat);
+        hubMesh.rotation.x = Math.PI / 2;
+        rotorGroup.add(hubMesh);
+
+        const bladeMat = new THREE.MeshPhongMaterial({
+            color: 0xcc0000, transparent: true, opacity: 0.85,
+            side: THREE.DoubleSide, shininess: 50, specular: 0x222222
+        });
+        const edgeMat = new THREE.LineBasicMaterial({ color: 0x660000, linewidth: 2 });
+
+        for (let i = 0; i < Z; i++) {
+            const theta0 = i * 2 * Math.PI / Z;
+            let currentTheta = theta0;
+            const steps = 15;
+            const vertices = [], indices = [];
+
+            for (let s = 0; s <= steps; s++) {
+                const t = s / steps;
+                const rH = (1 - t*t) * r1h + t*t * r2;
+                const zH = (2*t - t*t) * L;
+                const rS = (1 - t*t) * r1t + t*t * r2;
+                const zS = (2*t - t*t) * (L - b2);
+
+                if (s > 0) {
+                    const pt = (s - 1) / steps;
+                    const tanB = Math.tan(b1_rad) * (1 - pt) + Math.tan(b2_rad) * pt;
+                    const rAvg = ( ((1 - pt*pt) * r1t + pt*pt * r2) + rS ) / 2;
+                    const dR = (r2 - r1t) / steps;
+                    currentTheta -= (tanB / rAvg) * dR;
+                }
+
+                vertices.push(
+                    rH * Math.cos(currentTheta), rH * Math.sin(currentTheta), zH,
+                    rS * Math.cos(currentTheta), rS * Math.sin(currentTheta), zS
+                );
+            }
+            for (let s = 0; s < steps; s++) {
+                const idx = s * 2;
+                indices.push(idx, idx + 1, idx + 2);
+                indices.push(idx + 1, idx + 3, idx + 2);
+            }
+
+            const bladeGeo = new THREE.BufferGeometry();
+            bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            bladeGeo.setIndex(indices);
+            bladeGeo.computeVertexNormals();
+            rotorGroup.add(new THREE.Mesh(bladeGeo, bladeMat));
+
+            const edges = new THREE.EdgesGeometry(bladeGeo, 15);
+            rotorGroup.add(new THREE.LineSegments(edges, edgeMat));
+        }
+
+        const axisGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, 0, -L*0.5), new THREE.Vector3(0, 0, L*1.5)
+        ]);
+        const axisLine = new THREE.Line(axisGeo,
+            new THREE.LineDashedMaterial({ color: 0x555555, dashSize: 0.05, gapSize: 0.05 }));
+        axisLine.computeLineDistances();
+        bladesGroup.add(axisLine);
+
+        bladesGroup.position.z = -L/2;
+        bladesGroup.rotation.x = -Math.PI / 3;
+        bladesGroup.rotation.z = Math.PI / 6;
+
+        scene.add(bladesGroup);
+        camera.position.set(0, 0, D2 * 1.5);
+    }
+
+    // ============================================================
+    //  HELPERS
+    // ============================================================
+    function degToRad(d) { return d * Math.PI / 180; }
+    function radToDeg(r) { return r * 180 / Math.PI; }
+
+    // ============================================================
+    //  PER-PARAMETER ADVICE
+    //  Shows contextual hints below each slider based on current value.
+    //  Severity: '' (info/hidden) | 'show' (info) | 'show warn' | 'show severe'
+    // ============================================================
+    function updateParamAdvice(ids) {
+        const {pr, massflow, speed, alpha1, phi2, beta2, z, etap,
+               M1_rel, M2, W2_over_W1, b2_over_D2, sigma, MU2} = ids;
+
+        function setAdv(id, cls) {
+            const el = document.getElementById('adv_' + id);
+            if (!el) return;
+            el.className = 'param-advice' + (cls ? ' ' + cls : '');
+        }
+
+        // PR
+        if      (pr > 6)   setAdv('pr', 'show severe');
+        else if (pr > 4.5) setAdv('pr', 'show warn');
+        else               setAdv('pr', '');
+
+        // Mass flow — always info only
+        setAdv('massflow', '');
+
+        // Speed → driven by M1_rel and MU2
+        if      (M1_rel >= 1.05 || MU2 > 1.5) setAdv('speed', 'show severe');
+        else if (M1_rel >= 0.85 || MU2 > 1.3) setAdv('speed', 'show warn');
+        else                                    setAdv('speed', '');
+
+        // Polytropic efficiency
+        if      (etap < 75) setAdv('etap', 'show severe');
+        else if (etap < 78) setAdv('etap', 'show warn');
+        else                setAdv('etap', '');
+
+        // Pre-whirl
+        if      (alpha1 < -15) setAdv('alpha1', 'show severe');
+        else if (alpha1 < 0)   setAdv('alpha1', 'show warn');
+        else if (alpha1 > 40)  setAdv('alpha1', 'show warn');
+        else                   setAdv('alpha1', '');
+
+        // Flow coefficient
+        if      (phi2 < 0.18 || phi2 > 0.42) setAdv('phi2', 'show severe');
+        else if (phi2 < 0.22 || phi2 > 0.38) setAdv('phi2', 'show warn');
+        else                                   setAdv('phi2', '');
+
+        // Backsweep
+        if      (beta2 < 10 || beta2 > 55) setAdv('beta2', 'show severe');
+        else if (beta2 < 20 || beta2 > 50) setAdv('beta2', 'show warn');
+        else                               setAdv('beta2', '');
+
+        // Blade count
+        if      (z < 9 || z > 26)  setAdv('z', 'show warn');
+        else                        setAdv('z', '');
+    }
+
+    // ============================================================
+    //  TEXT-BOX ↔ SLIDER BRIDGE
+    //  applyTextbox(id): user typed a value → clamp, push to slider, recalc.
+    //  syncTextboxes():  slider moved → mirror all values to text boxes.
+    //  Both directions keep sliders completely untouched in behaviour.
+    // ============================================================
+    const SLIDER_IDS = ['pr','massflow','speed','etap','alpha1','phi2','beta2','z'];
+
+    function applyTextbox(id) {
+        const slider = document.getElementById(id);
+        const tb     = document.getElementById(id + '_tb');
+        if (!slider || !tb) return;
+        let v = parseFloat(tb.value);
+        if (isNaN(v)) { tb.value = slider.value; return; }
+        const mn = parseFloat(slider.min), mx = parseFloat(slider.max);
+        const clamped = Math.max(mn, Math.min(mx, v));
+        tb.value    = clamped;
+        slider.value = clamped;
+        tb.classList.toggle('out-of-range', v !== clamped);
+        safeUpdate();
+    }
+
+    function syncTextboxes() {
+        SLIDER_IDS.forEach(id => {
+            const slider = document.getElementById(id);
+            const tb     = document.getElementById(id + '_tb');
+            if (slider && tb) {
+                tb.value = slider.value;
+                tb.classList.remove('out-of-range');
+            }
+        });
+    }
+
+    function updateSliderFill(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const min = parseFloat(el.min), max = parseFloat(el.max);
+        const v = parseFloat(el.value);
+        const pct = ((v - min) / (max - min)) * 100;
+        el.style.setProperty('--pct', pct + '%');
+    }
+
+    // ============================================================
+    //  REALISTIC AXIAL LENGTH (Aungier-style correlation)
+    //  L_imp / D2 ≈ 0.014 + 0.023*(D1t/D2) + 1.58*φ2
+    //  Reference: Aungier, "Centrifugal Compressors – A Strategy for
+    //  Aerodynamic Design and Analysis" (ASME Press, 2000), §5.5.
+    //  Clamped to a sensible engineering range [0.18·D2 , 0.55·D2].
+    // ============================================================
+    function impellerAxialLength(D1t, D2, phi2) {
+        const ratio = 0.014 + 0.023 * (D1t / D2) + 1.58 * phi2;
+        const clamped = Math.max(0.18, Math.min(0.55, ratio));
+        return clamped * D2;
+    }
+
+    // Shared physical-to-pixel scale across all three impeller views, so the
+    // meridional, front and 3D views are visually comparable in size.
+    // Returns m → CSS-px factor that fits the largest of (D2, L) into 75% of
+    // the smallest available canvas dimension.
+    let _sharedScale = 1;
+    function computeSharedScale(D2, L) {
+        const ids = ['meridionalSchematic', 'frontViewSchematic'];
+        let minSide = Infinity;
+        ids.forEach(id => {
+            const c = document.getElementById(id);
+            if (!c) return;
+            const side = Math.min(c._cssW || c.width, c._cssH || c.height);
+            if (side < minSide) minSide = side;
+        });
+        if (!isFinite(minSide)) minSide = 320;
+        const physMax = Math.max(D2 * 1.15, L * 1.1) || 1;
+        _sharedScale = (minSide * 0.78) / physMax;
+        return _sharedScale;
+    }
+
+    function drawVector(ctx, x, y, dx, dy, color, label, labelOffsetPos = 'end', labelShift = {x:0, y:0}) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx, y + dy);
+        ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.stroke();
+
+        const angle = Math.atan2(dy, dx);
+        const headLen = 13;
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.lineTo(x + dx - headLen * Math.cos(angle - Math.PI/7), y + dy - headLen * Math.sin(angle - Math.PI/7));
+        ctx.lineTo(x + dx - headLen * Math.cos(angle + Math.PI/7), y + dy - headLen * Math.sin(angle + Math.PI/7));
+        ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+
+        ctx.fillStyle = color; ctx.font = 'bold 14px sans-serif';
+        if (labelOffsetPos === 'end') {
+            ctx.fillText(label, x + dx + 12 * Math.cos(angle) + labelShift.x,
+                                y + dy + 12 * Math.sin(angle) + labelShift.y);
+        } else if (labelOffsetPos === 'mid') {
+            ctx.fillText(label, x + dx/2 + 10 * Math.cos(angle + Math.PI/2) + labelShift.x,
+                                y + dy/2 + 10 * Math.sin(angle + Math.PI/2) + labelShift.y);
+        }
+    }
+
+    // ============================================================
+    //  MERIDIONAL VIEW  (r-z plane)
+    // ============================================================
+    function drawMeridionalPath(canvasId, D1h, D1t, D2, b2, phi2) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        const W = canvas._cssW || canvas.width;
+        const H = canvas._cssH || canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const r1h = D1h/2, r1t = D1t/2, r2 = D2/2;
+        const axialLength = impellerAxialLength(D1t, D2, phi2);
+
+        // Push the profile down: tiny top gap, axis sits right at the bottom edge
+        // leaving only a thin strip for the L-dimension label below it.
+        const mL = 50, mR = 50, mT = 14, mB = 28;
+        const drawW = W - mL - mR;
+        const drawH = H - mT - mB;
+
+        // Fit profile to fill drawable area as large as possible
+        const scaleX = drawW / (axialLength || 1);
+        const scaleY = drawH / (r2 || 1);
+        const sc = Math.min(scaleX, scaleY) * 0.97;   // 97 % fill — near maximum
+
+        // Origin: axis of rotation at bottom of drawable area, centred horizontally
+        const profileW = axialLength * sc;
+        const profileH = r2 * sc;
+        const ox = mL + (drawW - profileW) / 2;       // left edge of impeller
+        const axisY = mT + drawH;                      // y of rotation axis
+
+        const getXY = (x, y) => ({ x: ox + x*sc, y: axisY - y*sc });
+
+        // ── Axis of rotation (dashed) ──
+        ctx.setLineDash([6, 3]); ctx.strokeStyle = '#b0b8c4'; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.moveTo(mL - 8, axisY); ctx.lineTo(W - mR + 8, axisY); ctx.stroke();
+        ctx.setLineDash([]);
+        // Axis label — small, right-aligned inside bottom margin
+        ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-sans-serif, system-ui';
+        ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+        ctx.fillText('z', W - mR + 6, axisY + 3);
+        ctx.textBaseline = 'alphabetic';
+
+        // ── r-axis tick mark ──
+        ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-sans-serif, system-ui';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('r', ox - 6, axisY - profileH / 2);
+        ctx.textBaseline = 'alphabetic';
+
+        const p1h = getXY(0, r1h), p1t = getXY(0, r1t);
+        const p2Hub = getXY(axialLength, r2);
+        const p2Shroud = getXY(axialLength - b2, r2);
+        const cpHub = getXY(axialLength, r1h);
+        const cpShroud = getXY(axialLength - b2, r1t);
+
+        // ── Flow path fill ──
+        ctx.beginPath();
+        ctx.moveTo(p1h.x, p1h.y); ctx.lineTo(p1t.x, p1t.y);
+        ctx.quadraticCurveTo(cpShroud.x, cpShroud.y, p2Shroud.x, p2Shroud.y);
+        ctx.lineTo(p2Hub.x, p2Hub.y);
+        ctx.quadraticCurveTo(cpHub.x, cpHub.y, p1h.x, p1h.y);
+        const grad = ctx.createLinearGradient(0, p1t.y, 0, axisY);
+        grad.addColorStop(0, 'rgba(74,118,168,0.25)');
+        grad.addColorStop(1, 'rgba(74,118,168,0.05)');
+        ctx.fillStyle = grad; ctx.fill();
+
+        // ── Hub and shroud contours ──
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#1f2937'; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p1t.x, p1t.y);
+        ctx.quadraticCurveTo(cpShroud.x, cpShroud.y, p2Shroud.x, p2Shroud.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(p1h.x, p1h.y);
+        ctx.quadraticCurveTo(cpHub.x, cpHub.y, p2Hub.x, p2Hub.y); ctx.stroke();
+
+        // ── Blade hint lines ──
+        ctx.lineWidth = 1.0; ctx.strokeStyle = '#cbd5e1';
+        for (let t = 0.2; t <= 0.8; t += 0.2) {
+            const hx = (1-t)*(1-t)*p1h.x + 2*(1-t)*t*cpHub.x + t*t*p2Hub.x;
+            const hy = (1-t)*(1-t)*p1h.y + 2*(1-t)*t*cpHub.y + t*t*p2Hub.y;
+            const sx = (1-t)*(1-t)*p1t.x + 2*(1-t)*t*cpShroud.x + t*t*p2Shroud.x;
+            const sy = (1-t)*(1-t)*p1t.y + 2*(1-t)*t*cpShroud.y + t*t*p2Shroud.y;
+            ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(sx, sy); ctx.stroke();
+        }
+
+        // ── Inlet edge (station 1) ──
+        ctx.lineWidth = 1.5; ctx.strokeStyle = '#9ca3af';
+        ctx.beginPath(); ctx.moveTo(p1h.x, p1h.y); ctx.lineTo(p1t.x, p1t.y); ctx.stroke();
+        ctx.fillStyle = '#374151'; ctx.font = 'bold 11px ui-sans-serif, system-ui';
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText('①', p1h.x - 5, (p1h.y + p1t.y)/2);
+        ctx.textBaseline = 'alphabetic';
+
+        // ── Outlet edge (station 2) ──
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#4a76a8';
+        ctx.beginPath(); ctx.moveTo(p2Shroud.x, p2Shroud.y); ctx.lineTo(p2Hub.x, p2Hub.y); ctx.stroke();
+        ctx.fillStyle = '#4a76a8'; ctx.font = 'bold 11px ui-sans-serif, system-ui';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('②', p2Hub.x + 4, (p2Shroud.y + p2Hub.y)/2);
+        ctx.textBaseline = 'alphabetic';
+
+        // ── D1t dimension — compact, left of inlet ──
+        const dimFont = 'bold 10px ui-sans-serif, system-ui';
+        ctx.font = dimFont; ctx.strokeStyle = '#e0e4ea'; ctx.lineWidth = 1.0;
+        const d1LineX = ox - 14;
+        ctx.beginPath(); ctx.moveTo(d1LineX, p1t.y); ctx.lineTo(d1LineX, axisY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(d1LineX - 3, p1t.y); ctx.lineTo(d1LineX + 3, p1t.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(d1LineX - 3, axisY); ctx.lineTo(d1LineX + 3, axisY); ctx.stroke();
+        ctx.fillStyle = '#c0392b'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(`D₁t ${(D1t*1000).toFixed(1)}mm`, d1LineX - 4, (p1t.y + axisY)/2);
+        ctx.textBaseline = 'alphabetic';
+
+        // ── D2 dimension — compact, right of outlet ──
+        const d2LineX = p2Hub.x + 14;
+        ctx.strokeStyle = '#e0e4ea'; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.moveTo(d2LineX, p2Hub.y); ctx.lineTo(d2LineX, axisY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(d2LineX - 3, p2Hub.y); ctx.lineTo(d2LineX + 3, p2Hub.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(d2LineX - 3, axisY); ctx.lineTo(d2LineX + 3, axisY); ctx.stroke();
+        ctx.fillStyle = '#c0392b'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(`D₂ ${(D2*1000).toFixed(1)}mm`, d2LineX + 4, (p2Hub.y + axisY)/2);
+        ctx.textBaseline = 'alphabetic';
+
+        // ── b2 dimension — above outlet edge ──
+        ctx.strokeStyle = '#b0b8c4'; ctx.lineWidth = 1.0;
+        const b2Y = Math.min(p2Shroud.y, p2Hub.y) - 10;
+        ctx.beginPath(); ctx.moveTo(p2Shroud.x, b2Y); ctx.lineTo(p2Hub.x, b2Y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(p2Shroud.x, b2Y - 3); ctx.lineTo(p2Shroud.x, b2Y + 3); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(p2Hub.x, b2Y - 3); ctx.lineTo(p2Hub.x, b2Y + 3); ctx.stroke();
+        ctx.fillStyle = '#4b5563'; ctx.font = '10px ui-sans-serif, system-ui';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText(`b₂ ${(b2*1000).toFixed(1)}mm`, (p2Shroud.x + p2Hub.x)/2, b2Y - 2);
+        ctx.textBaseline = 'alphabetic';
+
+        // ── L dimension — inside bottom margin ──
+        ctx.strokeStyle = '#b0b8c4'; ctx.lineWidth = 1.0;
+        const lDimY = axisY + 20;
+        ctx.beginPath(); ctx.moveTo(ox, lDimY); ctx.lineTo(ox + profileW, lDimY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ox, lDimY - 3); ctx.lineTo(ox, lDimY + 3); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ox + profileW, lDimY - 3); ctx.lineTo(ox + profileW, lDimY + 3); ctx.stroke();
+        ctx.fillStyle = '#6b7280'; ctx.font = '10px ui-sans-serif, system-ui';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText(`L = ${(axialLength*1000).toFixed(0)}mm  (L/D₂ = ${(axialLength/D2).toFixed(2)})`,
+                     ox + profileW/2, lDimY + 2);
+        ctx.textBaseline = 'alphabetic';
+    }
+
+    // ============================================================
+    //  FRONT VIEW  (r-θ plane)
+    //  Always recomputes scale from current geometry so it fills
+    //  the canvas correctly after any parameter change.
+    // ============================================================
+    function drawFrontView(canvasId, D1h, D1t, D2, beta1_deg, beta2_deg, Z) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        const W = canvas._cssW || canvas.width;
+        const H = canvas._cssH || canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const r1h = D1h/2, r1t = D1t/2, r2 = D2/2;
+
+        // Always re-fit to the current canvas size and current D2
+        const margin = 32;
+        const minSide = Math.min(W, H);
+        const scale = (minSide / 2 - margin) / (r2 || 1);
+
+        // Always recentre
+        const cx = W / 2, cy = H / 2;
+
+        // Outer disk (D2) — fill
+        ctx.beginPath(); ctx.arc(cx, cy, r2 * scale, 0, 2*Math.PI);
+        ctx.fillStyle = 'rgba(74,118,168,0.05)'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#4a76a8'; ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(cx, cy, r1t*scale, 0, 2*Math.PI);
+        ctx.lineWidth = 1.4; ctx.strokeStyle = '#6b7280'; ctx.stroke();
+
+        ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.arc(cx, cy, r1h*scale, 0, 2*Math.PI);
+        ctx.strokeStyle = '#9ca3af'; ctx.stroke(); ctx.setLineDash([]);
+
+        const b1_rad = degToRad(beta1_deg);
+        const b2_rad = degToRad(beta2_deg);
+
+        for (let i = 0; i < Z; i++) {
+            let theta = i * 2 * Math.PI / Z;
+            // Leading-edge radial line
+            ctx.beginPath();
+            ctx.moveTo(cx + r1h*scale*Math.cos(theta), cy + r1h*scale*Math.sin(theta));
+            ctx.lineTo(cx + r1t*scale*Math.cos(theta), cy + r1t*scale*Math.sin(theta));
+            ctx.lineWidth = 2; ctx.strokeStyle = '#1f2937'; ctx.stroke();
+
+            // Swept profile
+            ctx.beginPath();
+            const steps = 25;
+            const r_step = (r2 - r1t) / steps;
+            for (let s = 0; s <= steps; s++) {
+                const r = r1t + s * r_step;
+                const t = s / steps;
+                const x = cx + r*scale*Math.cos(theta);
+                const y = cy + r*scale*Math.sin(theta);
+                if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                const tanB = Math.tan(b1_rad) * (1 - t) + Math.tan(b2_rad) * t;
+                theta -= (tanB / r) * r_step;
+            }
+            ctx.lineWidth = 2; ctx.strokeStyle = '#1f2937'; ctx.stroke();
+        }
+
+        // ω arrow
+        const arrowR = r2*scale + 14;
+        ctx.beginPath(); ctx.arc(cx, cy, arrowR, -Math.PI/2, -Math.PI/4, false);
+        ctx.strokeStyle = '#d9534f'; ctx.lineWidth = 2.5; ctx.stroke();
+
+        const ha = -Math.PI/4;
+        const hx = cx + arrowR*Math.cos(ha), hy = cy + arrowR*Math.sin(ha);
+        const tang = ha + Math.PI/2;
+        ctx.beginPath(); ctx.moveTo(hx, hy);
+        ctx.lineTo(hx - 11*Math.cos(tang - Math.PI/6), hy - 11*Math.sin(tang - Math.PI/6));
+        ctx.lineTo(hx - 11*Math.cos(tang + Math.PI/6), hy - 11*Math.sin(tang + Math.PI/6));
+        ctx.fillStyle = '#d9534f'; ctx.fill();
+        ctx.font = 'bold 16px sans-serif'; ctx.fillText('ω', cx - 5, cy - arrowR - 8);
+
+        ctx.fillStyle = '#4a76a8'; ctx.font = 'bold 13px sans-serif';
+        ctx.fillText('D₂', cx + r2*scale*0.707 + 6, cy + r2*scale*0.707 + 18);
+        ctx.fillStyle = '#6b7280';
+        ctx.fillText('D₁t', cx - r1t*scale - 28, cy - 4);
+    }
+
+    // ============================================================
+    //  VELOCITY TRIANGLES
+    // ============================================================
+    function drawTriangle(canvasId, U, Cu, Cr, index) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        const CW = canvas._cssW || canvas.width;
+        const CH = canvas._cssH || canvas.height;
+        ctx.clearRect(0, 0, CW, CH);
+
+        const maxRight = Math.max(U, Cu);
+        const maxLeft = Math.min(0, Cu);
+        const requiredWidth = maxRight - maxLeft;
+        const scaleX = (CW * 0.74) / (requiredWidth || 1);
+        const scaleY = (CH * 0.68) / (Math.abs(Cr) || 1);
+        const scale = Math.min(scaleX, scaleY);
+
+        const scaledWidth = requiredWidth * scale;
+        const paddingLeft = (CW - scaledWidth) / 2;
+        const O = { x: paddingLeft + Math.abs(maxLeft)*scale, y: CH - 40 };
+
+        const U_head = { x: O.x + U*scale, y: O.y };
+        const C_head = { x: O.x + Cu*scale, y: O.y - Cr*scale };
+        const idx = (index === 1) ? '₁' : '₂';
+
+        drawVector(ctx, O.x, O.y, U_head.x - O.x, 0, '#4a76a8', 'U' + idx);
+
+        if (Math.abs(Cu) > 2)
+            drawVector(ctx, O.x, O.y, Cu*scale, 0, '#9ca3af', 'Cu' + idx, 'mid', {x:0, y:18});
+
+        ctx.setLineDash([5,5]);
+        const cr_base_x = O.x + Cu*scale;
+        drawVector(ctx, cr_base_x, O.y, 0, C_head.y - O.y, '#9ca3af',
+                   index === 1 ? 'Cm₁' : 'Cr₂', 'mid');
+        ctx.setLineDash([]);
+
+        drawVector(ctx, O.x, O.y, C_head.x - O.x, C_head.y - O.y, '#d9534f',
+                   'C' + idx, 'end', {x:-28, y:-8});
+        drawVector(ctx, U_head.x, U_head.y, C_head.x - U_head.x, C_head.y - U_head.y, '#5cb85c',
+                   'W' + idx, 'end', {x:14, y:-8});
+
+        ctx.lineWidth = 1.5; ctx.strokeStyle = '#374151'; ctx.fillStyle = '#374151';
+        const r_arc = 36;
+
+        if (Math.abs(Cu) > 2) {
+            const angleC = Math.atan2(Math.abs(Cu), Math.abs(Cr));
+            const signCu = Cu >= 0 ? 1 : -1;
+            ctx.beginPath();
+            ctx.arc(O.x, O.y, r_arc, -Math.PI/2, -Math.PI/2 + signCu*angleC, signCu < 0);
+            ctx.stroke();
+            ctx.fillText('α' + idx, O.x + signCu*14, O.y - r_arc - 8);
+            ctx.beginPath(); ctx.setLineDash([2,4]);
+            ctx.moveTo(O.x, O.y); ctx.lineTo(O.x, O.y - r_arc - 14);
+            ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        const Cu_rel = U - Cu;
+        const angleW = Math.atan2(Cu_rel, Math.abs(Cr));
+        ctx.beginPath(); ctx.setLineDash([2,4]);
+        ctx.moveTo(U_head.x, U_head.y); ctx.lineTo(U_head.x, U_head.y - r_arc - 14);
+        ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(U_head.x, U_head.y, r_arc, -Math.PI/2, -Math.PI/2 - angleW, true);
+        ctx.stroke();
+        ctx.fillText('β' + idx, U_head.x - 22, U_head.y - r_arc - 8);
+    }
+
+    // ============================================================
+    //  HOVER INTERACTION FOR PLOTS
+    // ============================================================
+    function setupHoverInteraction(canvasId, dataPayload) {
+        const canvas = document.getElementById(canvasId);
+        canvas.chartData = dataPayload;
+        if (canvas.hasMouseListener) return;
+
+        canvas.addEventListener('mousemove', function(e) {
+            const rect = this.getBoundingClientRect();
+            const mouseX = (e.clientX - rect.left) * (this.width / rect.width);
+            const data = this.chartData;
+
+            let closestIdx = 0, minDist = Infinity;
+            data.xData.forEach((x, i) => {
+                const px = data.getX(x);
+                const dist = Math.abs(px - mouseX);
+                if (dist < minDist) { minDist = dist; closestIdx = i; }
+            });
+
+            const tip = document.getElementById('chartTooltip');
+            if (minDist > 40 * (this.width / rect.width)) { tip.style.display = 'none'; return; }
+
+            tip.style.display = 'block';
+            tip.style.left = (e.pageX + 15) + 'px';
+            tip.style.top = (e.pageY + 15) + 'px';
+            tip.innerHTML = `
+                <div style="margin-bottom:5px; border-bottom:1px solid #555; padding-bottom:3px;">
+                    <strong>${data.xLabel}:</strong> ${data.xData[closestIdx].toFixed(1)}
+                </div>
+                <div><span style="color:${data.y1Color}">●</span> <strong>${data.y1Label}:</strong> ${data.y1Data[closestIdx].toFixed(2)}</div>
+                <div><span style="color:${data.y2Color}">●</span> <strong>${data.y2Label}:</strong> ${data.y2Data[closestIdx].toFixed(2)}</div>`;
+        });
+        canvas.addEventListener('mouseleave', () => {
+            document.getElementById('chartTooltip').style.display = 'none';
+        });
+        canvas.hasMouseListener = true;
+    }
+
+    // ============================================================
+    //  DUAL-AXIS PARAMETRIC PLOT
+    // ============================================================
+    function drawSquarePlot(canvasId, xData, y1Data, y2Data, currentX,
+                            xLabel, y1Label, y2Label, y1Color, y2Color) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        const CW = canvas._cssW || canvas.width;
+        const CH = canvas._cssH || canvas.height;
+        ctx.clearRect(0, 0, CW, CH);
+
+        const pad = { top: 42, bottom: 48, left: 64, right: 64 };
+        const w = CW - pad.left - pad.right;
+        const h = CH - pad.top - pad.bottom;
+
+        let y1Min = Math.min(...y1Data), y1Max = Math.max(...y1Data);
+        let y2Min = Math.min(...y2Data), y2Max = Math.max(...y2Data);
+        const xMin = Math.min(...xData), xMax = Math.max(...xData);
+
+        const y1Range = y1Max - y1Min || 1;
+        y1Min -= y1Range * 0.08; y1Max += y1Range * 0.08;
+        const y2Range = y2Max - y2Min || 1;
+        y2Min -= y2Range * 0.08; y2Max += y2Range * 0.08;
+
+        const getX  = x => pad.left + w * ((x  - xMin)  / (xMax  - xMin));
+        const getY1 = y => pad.top  + h * (1 - (y - y1Min) / (y1Max - y1Min));
+        const getY2 = y => pad.top  + h * (1 - (y - y2Min) / (y2Max - y2Min));
+
+        // ── Plot background ──
+        ctx.fillStyle = '#f8fafd';
+        ctx.fillRect(pad.left, pad.top, w, h);
+
+        // ── Grid lines ──
+        ctx.strokeStyle = '#e4eaf3'; ctx.lineWidth = 1;
+        [0.25, 0.5, 0.75].forEach(f => {
+            const py = pad.top + h*f;
+            const px = pad.left + w*f;
+            ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(pad.left + w, py); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(px, pad.top); ctx.lineTo(px, pad.top + h); ctx.stroke();
+        });
+
+        // ── Gradient fills under each curve ──
+        // Y1 fill
+        const gY1 = ctx.createLinearGradient(0, pad.top, 0, pad.top + h);
+        gY1.addColorStop(0, hexAlpha(y1Color, 0.22));
+        gY1.addColorStop(1, hexAlpha(y1Color, 0.02));
+        ctx.beginPath();
+        xData.forEach((x, i) => {
+            const px = getX(x), py = getY1(y1Data[i]);
+            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        });
+        ctx.lineTo(getX(xData[xData.length-1]), pad.top + h);
+        ctx.lineTo(getX(xData[0]), pad.top + h);
+        ctx.closePath();
+        ctx.fillStyle = gY1; ctx.fill();
+
+        // Y2 fill
+        const gY2 = ctx.createLinearGradient(0, pad.top, 0, pad.top + h);
+        gY2.addColorStop(0, hexAlpha(y2Color, 0.22));
+        gY2.addColorStop(1, hexAlpha(y2Color, 0.02));
+        ctx.beginPath();
+        xData.forEach((x, i) => {
+            const px = getX(x), py = getY2(y2Data[i]);
+            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        });
+        ctx.lineTo(getX(xData[xData.length-1]), pad.top + h);
+        ctx.lineTo(getX(xData[0]), pad.top + h);
+        ctx.closePath();
+        ctx.fillStyle = gY2; ctx.fill();
+
+        // ── Frame ──
+        ctx.lineWidth = 1.6; ctx.strokeStyle = '#cdd5e0';
+        ctx.strokeRect(pad.left, pad.top, w, h);
+        // Coloured left spine (Y1) and right spine (Y2)
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = y1Color;
+        ctx.beginPath(); ctx.moveTo(pad.left, pad.top); ctx.lineTo(pad.left, pad.top + h); ctx.stroke();
+        ctx.strokeStyle = y2Color;
+        ctx.beginPath(); ctx.moveTo(pad.left + w, pad.top); ctx.lineTo(pad.left + w, pad.top + h); ctx.stroke();
+
+        // ── Tick marks ──
+        ctx.font = '13px sans-serif';
+        const xTicks = [xMin, (xMin + xMax)/2, xMax];
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#6b7280';
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1.2;
+        xTicks.forEach(x => {
+            const px = getX(x);
+            ctx.beginPath(); ctx.moveTo(px, pad.top + h); ctx.lineTo(px, pad.top + h + 5); ctx.stroke();
+            ctx.fillText(x.toFixed(1), px, pad.top + h + 7);
+        });
+
+        const y1Ticks = [y1Min + (y1Max-y1Min)*0.1, y1Min + (y1Max-y1Min)*0.5, y1Min + (y1Max-y1Min)*0.9];
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = y1Color;
+        ctx.strokeStyle = y1Color; ctx.lineWidth = 1.2;
+        y1Ticks.forEach(y => {
+            const py = getY1(y);
+            ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(pad.left - 5, py); ctx.stroke();
+            ctx.fillText(y.toFixed(1), pad.left - 8, py);
+        });
+
+        const y2Ticks = [y2Min + (y2Max-y2Min)*0.1, y2Min + (y2Max-y2Min)*0.5, y2Min + (y2Max-y2Min)*0.9];
+        ctx.textAlign = 'left'; ctx.fillStyle = y2Color;
+        ctx.strokeStyle = y2Color; ctx.lineWidth = 1.2;
+        y2Ticks.forEach(y => {
+            const py = getY2(y);
+            ctx.beginPath(); ctx.moveTo(pad.left + w, py); ctx.lineTo(pad.left + w + 5, py); ctx.stroke();
+            ctx.fillText(y.toFixed(1), pad.left + w + 8, py);
+        });
+
+        // ── Axis labels ──
+        ctx.fillStyle = '#374151'; ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText(xLabel, pad.left + w/2, CH - 3);
+
+        ctx.save();
+        ctx.translate(13, pad.top + h/2); ctx.rotate(-Math.PI/2);
+        ctx.textAlign = 'center'; ctx.fillStyle = y1Color; ctx.font = 'bold 13px sans-serif';
+        ctx.fillText(y1Label, 0, 0);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(CW - 13, pad.top + h/2); ctx.rotate(Math.PI/2);
+        ctx.textAlign = 'center'; ctx.fillStyle = y2Color; ctx.font = 'bold 13px sans-serif';
+        ctx.fillText(y2Label, 0, 0);
+        ctx.restore();
+
+        // ── Data curves ──
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.strokeStyle = y1Color; ctx.lineWidth = 3.5;
+        xData.forEach((x, i) => i === 0 ? ctx.moveTo(getX(x), getY1(y1Data[i]))
+                                        : ctx.lineTo(getX(x), getY1(y1Data[i])));
+        ctx.stroke();
+
+        ctx.beginPath(); ctx.strokeStyle = y2Color; ctx.lineWidth = 3.5;
+        xData.forEach((x, i) => i === 0 ? ctx.moveTo(getX(x), getY2(y2Data[i]))
+                                        : ctx.lineTo(getX(x), getY2(y2Data[i])));
+        ctx.stroke();
+
+        // ── Operating-point vertical ──
+        const currX = getX(currentX);
+        let closestIdx = 0, minDiff = 1e9;
+        xData.forEach((x, i) => {
+            if (Math.abs(x - currentX) < minDiff) { minDiff = Math.abs(x - currentX); closestIdx = i; }
+        });
+
+        ctx.save();
+        ctx.beginPath(); ctx.setLineDash([4,4]);
+        ctx.moveTo(currX, pad.top); ctx.lineTo(currX, pad.top + h);
+        ctx.strokeStyle = 'rgba(55,65,81,0.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.setLineDash([]); ctx.restore();
+
+        // Dot on Y1 curve — glowing ring
+        const dot1y = getY1(y1Data[closestIdx]);
+        ctx.beginPath(); ctx.arc(currX, dot1y, 10, 0, Math.PI*2);
+        ctx.fillStyle = hexAlpha(y1Color, 0.18); ctx.fill();
+        ctx.beginPath(); ctx.arc(currX, dot1y, 6, 0, Math.PI*2);
+        ctx.fillStyle = y1Color; ctx.fill();
+        ctx.strokeStyle = 'white'; ctx.lineWidth = 2; ctx.stroke();
+
+        // Dot on Y2 curve
+        const dot2y = getY2(y2Data[closestIdx]);
+        ctx.beginPath(); ctx.arc(currX, dot2y, 10, 0, Math.PI*2);
+        ctx.fillStyle = hexAlpha(y2Color, 0.18); ctx.fill();
+        ctx.beginPath(); ctx.arc(currX, dot2y, 6, 0, Math.PI*2);
+        ctx.fillStyle = y2Color; ctx.fill();
+        ctx.strokeStyle = 'white'; ctx.lineWidth = 2; ctx.stroke();
+
+        setupHoverInteraction(canvasId,
+            { xData, y1Data, y2Data, getX, getY1, getY2, xLabel, y1Label, y2Label, y1Color, y2Color });
+    }
+
+    // ============================================================
+    //  CORDIER / BALJÉ DIAGRAM
+    // ============================================================
+    function drawCordierPlot(canvasId, currentNs, currentDs) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        const CW = canvas._cssW || canvas.width;
+        const CH = canvas._cssH || canvas.height;
+        ctx.clearRect(0, 0, CW, CH);
+
+        const pad = { top: 42, bottom: 48, left: 66, right: 18 };
+        const w = CW - pad.left - pad.right;
+        const h = CH - pad.top - pad.bottom;
+        const xMin = 0.1, xMax = 2.0, yMin = 1.0, yMax = 10.0;
+
+        const getX = x => pad.left + w * ((x - xMin) / (xMax - xMin));
+        const getY = y => pad.top  + h * (1 - (y - yMin) / (yMax - yMin));
+
+        // ── Plot background ──
+        ctx.fillStyle = '#f8fafd';
+        ctx.fillRect(pad.left, pad.top, w, h);
+
+        // ── Machine-type region bands (subtle) ──
+        // Axial compressors: Ns 0.8–2.0 (left of centrifugal)
+        const rAxL = getX(0.8), rAxR = getX(2.0);
+        ctx.fillStyle = 'rgba(167,199,231,0.13)';
+        ctx.fillRect(rAxL, pad.top, rAxR - rAxL, h);
+
+        // Centrifugal: Ns 0.1–0.8
+        const rCfL = getX(0.1), rCfR = getX(0.8);
+        ctx.fillStyle = 'rgba(92,184,92,0.09)';
+        ctx.fillRect(rCfL, pad.top, rCfR - rCfL, h);
+
+        // Region labels at top
+        ctx.font = 'italic 11.5px sans-serif';
+        ctx.fillStyle = 'rgba(62,123,80,0.6)'; ctx.textAlign = 'center';
+        ctx.fillText('Centrifugal', (rCfL + rCfR)/2, pad.top + 14);
+        ctx.fillStyle = 'rgba(74,118,168,0.5)';
+        ctx.fillText('Mixed/Axial', (rAxL + rAxR)/2, pad.top + 14);
+
+        // ── Grid ──
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+        for (let i = 0.25; i <= 0.75; i += 0.25) {
+            const py = pad.top + h*i, px = pad.left + w*i;
+            ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(pad.left + w, py); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(px, pad.top); ctx.lineTo(px, pad.top + h); ctx.stroke();
+        }
+
+        // ── Frame + coloured left spine ──
+        ctx.lineWidth = 1.6; ctx.strokeStyle = '#cdd5e0';
+        ctx.strokeRect(pad.left, pad.top, w, h);
+        ctx.lineWidth = 3.5; ctx.strokeStyle = '#4a76a8';
+        ctx.beginPath(); ctx.moveTo(pad.left, pad.top); ctx.lineTo(pad.left, pad.top + h); ctx.stroke();
+
+        // ── Ticks + labels ──
+        ctx.font = '13px sans-serif';
+        const xTicks = [0.1, 0.5, 1.0, 1.5, 2.0];
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#6b7280';
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1.2;
+        xTicks.forEach(x => {
+            const px = getX(x);
+            ctx.beginPath(); ctx.moveTo(px, pad.top + h); ctx.lineTo(px, pad.top + h + 5); ctx.stroke();
+            ctx.fillText(x.toFixed(1), px, pad.top + h + 7);
+        });
+        const yTicks = [1.0, 3.0, 5.0, 7.0, 9.0];
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#4a76a8';
+        ctx.strokeStyle = '#4a76a8'; ctx.lineWidth = 1.2;
+        yTicks.forEach(y => {
+            const py = getY(y);
+            ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(pad.left - 5, py); ctx.stroke();
+            ctx.fillStyle = '#6b7280';
+            ctx.fillText(y.toFixed(1), pad.left - 8, py);
+        });
+
+        // Axis labels
+        ctx.fillStyle = '#374151'; ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('Specific Speed  Nₛ', pad.left + w/2, CH - 2);
+        ctx.save();
+        ctx.translate(14, pad.top + h/2); ctx.rotate(-Math.PI/2);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#4a76a8'; ctx.font = 'bold 13px sans-serif';
+        ctx.fillText('Specific Diameter  Dₛ', 0, 0);
+        ctx.restore();
+
+        // ── Cordier optimum corridor (gradient band + centre line) ──
+        const cordierData = [
+            {ns:0.15,ds:10.0},{ns:0.3,ds:6.0},{ns:0.4,ds:4.8},
+            {ns:0.6,ds:3.6}, {ns:0.8,ds:3.1},{ns:1.0,ds:2.8},
+            {ns:1.2,ds:2.5}, {ns:1.5,ds:2.2},{ns:2.0,ds:1.9}
+        ];
+        const bw = 0.32; // band half-width in Ds units
+
+        // Band fill
+        ctx.beginPath();
+        cordierData.forEach((pt, i) => {
+            const px = getX(pt.ns), py = getY(pt.ds + bw);
+            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        });
+        [...cordierData].reverse().forEach((pt, i) => {
+            const px = getX(pt.ns), py = getY(pt.ds - bw);
+            ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        const gCord = ctx.createLinearGradient(pad.left, pad.top, pad.left + w, pad.top);
+        gCord.addColorStop(0,   'rgba(92,184,92,0.28)');
+        gCord.addColorStop(0.5, 'rgba(92,184,92,0.18)');
+        gCord.addColorStop(1,   'rgba(74,118,168,0.22)');
+        ctx.fillStyle = gCord; ctx.fill();
+
+        // Centre line (thick glow + thin edge)
+        ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        cordierData.forEach((pt, i) => {
+            const px = getX(pt.ns), py = getY(pt.ds);
+            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = 'rgba(92,184,92,0.25)'; ctx.stroke();
+
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        cordierData.forEach((pt, i) => {
+            const px = getX(pt.ns), py = getY(pt.ds);
+            i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = '#3e9b50'; ctx.stroke();
+
+        // Label
+        ctx.fillStyle = '#2e7d42'; ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText('Cordier optimum', getX(1.1) + 6, getY(2.7) - 10);
+
+        // ── Operating point ──
+        const opX = getX(currentNs), opY = getY(currentDs);
+        const inBounds = currentNs >= xMin && currentNs <= xMax &&
+                         currentDs >= yMin && currentDs <= yMax;
+
+        if (inBounds) {
+            // Crosshairs
+            ctx.save(); ctx.setLineDash([5,4]);
+            ctx.strokeStyle = 'rgba(55,65,81,0.45)'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(pad.left, opY); ctx.lineTo(opX, opY); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(opX, pad.top + h); ctx.lineTo(opX, opY); ctx.stroke();
+            ctx.setLineDash([]); ctx.restore();
+
+            // Distance from Cordier: interpolate expected Ds at currentNs
+            const closestPt = cordierData.reduce((best, pt) =>
+                Math.abs(pt.ns - currentNs) < Math.abs(best.ns - currentNs) ? pt : best);
+            const onCordier = Math.abs(currentDs - closestPt.ds) <= bw;
+            const dotColor  = onCordier ? '#3e9b50' : '#d9534f';
+
+            // Halo
+            ctx.beginPath(); ctx.arc(opX, opY, 13, 0, Math.PI*2);
+            ctx.fillStyle = hexAlpha(dotColor, 0.18); ctx.fill();
+            // Outer ring
+            ctx.beginPath(); ctx.arc(opX, opY, 9, 0, Math.PI*2);
+            ctx.strokeStyle = dotColor; ctx.lineWidth = 2.5; ctx.stroke();
+            // Inner fill
+            ctx.beginPath(); ctx.arc(opX, opY, 6, 0, Math.PI*2);
+            ctx.fillStyle = dotColor; ctx.fill();
+            ctx.strokeStyle = 'white'; ctx.lineWidth = 1.8; ctx.stroke();
+
+            // Coordinate tag
+            const tagX = opX + 14, tagY = opY - 14;
+            const tagTxt = `Nₛ=${currentNs.toFixed(2)}, Dₛ=${currentDs.toFixed(2)}`;
+            ctx.font = '11.5px sans-serif';
+            const tw = ctx.measureText(tagTxt).width + 10;
+            ctx.fillStyle = 'rgba(25,30,40,0.82)';
+            roundRect(ctx, tagX - 2, tagY - 16, tw, 20, 4);
+            ctx.fill();
+            ctx.fillStyle = 'white'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillText(tagTxt, tagX + 3, tagY - 6);
+        } else {
+            ctx.fillStyle = '#d9534f'; ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('⚠ Operating point out of diagram range', pad.left + w/2, pad.top + h/2);
+        }
+    }
+
+    // Helper: draw a rounded rectangle path
+    function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+        ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+        ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+        ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+        ctx.closePath();
+    }
+
+    // Helper: convert #rrggbb hex colour to rgba string with given alpha
+    function hexAlpha(hex, alpha) {
+        const r = parseInt(hex.slice(1,3),16);
+        const g = parseInt(hex.slice(3,5),16);
+        const b = parseInt(hex.slice(5,7),16);
+        return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    // ============================================================
+    //  PARAMETRIC STUDIES
+    // ============================================================
+    function runParametricStudies(req_PR, massflow, speed_rpm, phi2, Z_design,
+                                  eta_p_pct, beta2_design, currentNs, currentDs,
+                                  alpha1_deg, U1t, slip_model) {
+        const omega = (speed_rpm * 2 * Math.PI) / 60;
+        const eta_p = eta_p_pct / 100;
+
+        const Cm1 = 110;
+        const Cu1 = Cm1 * Math.tan(degToRad(alpha1_deg));
+        const w_in = U1t * Cu1;
+
+        const dh_is = Cp * T01 * (Math.pow(req_PR, (gamma - 1)/gamma) - 1);
+        const w_req_total = Cp * T01 * (Math.pow(req_PR, (gamma - 1)/(gamma * eta_p)) - 1);
+        const w_out_target = w_req_total + w_in;
+
+        const beta_rad_design = degToRad(beta2_design === 90 ? 89.9 : beta2_design);
+        const sigma_design = slipFactor(slip_model, beta_rad_design, Z_design);
+        const wf_design = sigma_design * (1 - phi2 * Math.tan(beta_rad_design));
+        const U2_fixed = Math.sqrt(w_out_target / wf_design);
+        const D2_fixed = 2 * U2_fixed / omega;
+
+        // Study 1: Beta sweep
+        let betas = [], powBeta = [], effBeta = [];
+        for (let b = 0; b <= 60; b += 2) {
+            const bs = b === 90 ? 89.9 : b;
+            const br = degToRad(bs);
+            const sig = slipFactor(slip_model, br, Z_design);
+            const w_ach_out = U2_fixed * U2_fixed * sig * (1 - phi2 * Math.tan(br));
+            const w_ach_total = w_ach_out - w_in;
+            if (w_ach_total <= 0) continue;
+
+            const T02_ach = T01 + w_ach_total / Cp;
+            const PR_ach = Math.pow(T02_ach / T01, (gamma * eta_p)/(gamma - 1));
+            const T02s_ach = T01 * Math.pow(PR_ach, (gamma - 1)/gamma);
+            const eta_is = (T02s_ach - T01) / (T02_ach - T01);
+            const rho2_approx = (P01 * PR_ach) / (R * T02_ach);
+            const P_df = 0.004 * rho2_approx * Math.pow(omega, 3) * Math.pow(D2_fixed/2, 5);
+            const p_tot = ((massflow * w_ach_total) + P_df) / eta_mech;
+
+            betas.push(b); powBeta.push(p_tot/1000); effBeta.push(eta_is * 100);
+        }
+        drawSquarePlot('plotCanvasBeta', betas, powBeta, effBeta, beta2_design,
+                       'Backsweep Angle β₂', 'Power (kW)', 'Isen. Eff (%)',
+                       '#4a76a8', '#5a9e6e');
+
+        // Study 2: Z sweep
+        let zs = [], powZ = [], effZ = [];
+        for (let z = 6; z <= 30; z += 1) {
+            const sig = slipFactor(slip_model, beta_rad_design, z);
+            const w_ach_out = U2_fixed * U2_fixed * sig * (1 - phi2 * Math.tan(beta_rad_design));
+            const w_ach_total = w_ach_out - w_in;
+            if (w_ach_total <= 0) continue;
+
+            const T02_ach = T01 + w_ach_total / Cp;
+            const PR_ach = Math.pow(T02_ach / T01, (gamma * eta_p)/(gamma - 1));
+            const T02s_ach = T01 * Math.pow(PR_ach, (gamma - 1)/gamma);
+            const eta_is = (T02s_ach - T01) / (T02_ach - T01);
+            const rho2_approx = (P01 * PR_ach) / (R * T02_ach);
+            const P_df = 0.004 * rho2_approx * Math.pow(omega, 3) * Math.pow(D2_fixed/2, 5);
+            const p_tot = ((massflow * w_ach_total) + P_df) / eta_mech;
+
+            zs.push(z); powZ.push(p_tot/1000); effZ.push(eta_is * 100);
+        }
+        drawSquarePlot('plotCanvasZ', zs, powZ, effZ, Z_design,
+                       'Number of Blades (Z)', 'Power (kW)', 'Isen. Eff (%)',
+                       '#4a76a8', '#5a9e6e');
+
+        drawCordierPlot('cordierCanvas', currentNs, currentDs);
+    }
+
+    // ============================================================
+    //  MAIN CALCULATION
+    // ============================================================
+    function updateCalculations() {
+        // Read fluid + inlet conditions
+        const fluid = getActiveFluid();
+        R = fluid.R; Cp = fluid.Cp; gamma = fluid.g;
+        T01 = parseFloat(document.getElementById('T01').value) || 288.15;
+        P01 = (parseFloat(document.getElementById('P01').value) || 101.325) * 1000;  // kPa -> Pa
+        refreshFluidChips();
+
+        // Read design inputs
+        const req_PR     = parseFloat(document.getElementById('pr').value);
+        const massflow   = parseFloat(document.getElementById('massflow').value);
+        const speed_rpm  = parseFloat(document.getElementById('speed').value);
+        const alpha1_deg = parseFloat(document.getElementById('alpha1').value);
+        const phi2       = parseFloat(document.getElementById('phi2').value);
+        const beta2_deg  = parseFloat(document.getElementById('beta2').value);
+        const Z          = parseInt(document.getElementById('z').value);
+        const eta_p_pct  = parseFloat(document.getElementById('etap').value);
+        const nu         = parseFloat(document.getElementById('nu').value);
+        const slip_model = document.getElementById('slip_model').value;
+
+        // Update slider value displays + fills
+        ['pr','massflow','speed','alpha1','phi2','beta2','z','etap'].forEach(updateSliderFill);
+        syncTextboxes();
+        document.getElementById('pr_val').innerText       = req_PR.toFixed(1);
+        document.getElementById('massflow_val').innerText = massflow.toFixed(1);
+        document.getElementById('speed_val').innerText    = speed_rpm;
+        document.getElementById('alpha1_val').innerText   = alpha1_deg;
+        document.getElementById('phi2_val').innerText     = phi2.toFixed(2);
+        document.getElementById('beta2_val').innerText    = beta2_deg;
+        document.getElementById('z_val').innerText        = Z;
+        document.getElementById('etap_val').innerText     = eta_p_pct;
+        document.getElementById('slip_name').innerText    = slipModelLabel(slip_model);
+
+        const beta2_rad  = degToRad(beta2_deg);
+        const alpha1_rad = degToRad(alpha1_deg);
+        const omega      = (speed_rpm * 2 * Math.PI) / 60;
+        const eta_p      = eta_p_pct / 100;
+
+        // Inlet sizing (Cm1 = 110 m/s heuristic — preserved from original)
+        const Cm1 = 110;
+        const rho1 = P01 / (R * T01);
+        const Area1 = massflow / (rho1 * Cm1);
+        const D1t = Math.sqrt((4 * Area1) / (Math.PI * (1 - Math.pow(nu, 2))));
+        const D1h = D1t * nu;
+        const U1t = (omega * D1t) / 2;
+
+        const Cu1 = Cm1 * Math.tan(alpha1_rad);
+        const C1  = Math.sqrt(Cm1*Cm1 + Cu1*Cu1);
+        const Wu1 = U1t - Cu1;
+        const W1  = Math.sqrt(Cm1*Cm1 + Wu1*Wu1);   // relative at tip
+        const beta1 = radToDeg(Math.atan2(Wu1, Cm1));
+        const w_in  = U1t * Cu1;
+
+        // Thermodynamic targets
+        const dh_is        = Cp * T01 * (Math.pow(req_PR, (gamma - 1)/gamma) - 1);
+        const w_req_total  = Cp * T01 * (Math.pow(req_PR, (gamma - 1)/(gamma * eta_p)) - 1);
+        const aero_loss    = w_req_total - dh_is;
+        const T02_target   = T01 + w_req_total / Cp;
+        const w_out_target = w_req_total + w_in;
+
+        // Slip factor + outlet sizing
+        const sigma       = slipFactor(slip_model, beta2_rad, Z);
+        const work_factor = sigma * (1 - phi2 * Math.tan(beta2_rad));
+        const U2 = Math.sqrt(w_out_target / work_factor);
+        const D2 = 2 * U2 / omega;
+
+        const Cr2 = phi2 * U2;
+        const Cu2 = w_out_target / U2;
+        const C2  = Math.sqrt(Cr2*Cr2 + Cu2*Cu2);
+        const Wu2 = U2 - Cu2;
+        const W2  = Math.sqrt(Cr2*Cr2 + Wu2*Wu2);
+        const alpha2 = radToDeg(Math.atan2(Cu2, Cr2));
+        const beta2_actual = radToDeg(Math.atan2(Wu2, Cr2));
+
+        // Outlet thermodynamics
+        const P02 = P01 * req_PR;
+        const T2  = T02_target - (C2*C2) / (2 * Cp);
+        const P2  = P02 * Math.pow(T2 / T02_target, gamma/(gamma - 1));
+        const rho2 = P2 / (R * T2);
+        const b2_calc = massflow / (rho2 * Math.PI * D2 * Cr2);
+
+        // Mach numbers (using static T from energy equation)
+        const T1_static = T01 - (C1*C1) / (2 * Cp);
+        const a1 = Math.sqrt(gamma * R * Math.max(T1_static, 1));
+        const a2 = Math.sqrt(gamma * R * Math.max(T2, 1));
+        const M1     = C1 / a1;
+        const M1_rel = W1 / a1;
+        const M2     = C2 / a2;
+        const M2_rel = W2 / a2;
+        const MU2    = U2 / a2;
+
+        // Specific speed / diameter
+        const Qin = massflow / rho1;
+        const Ns = (omega * Math.sqrt(Qin)) / Math.pow(dh_is, 0.75);
+        const Ds = (D2 * Math.pow(dh_is, 0.25)) / Math.sqrt(Qin);
+
+        // Power
+        const P_df = 0.004 * rho2 * Math.pow(omega, 3) * Math.pow(D2/2, 5);
+        const total_power = ((massflow * w_req_total) + P_df) / eta_mech;
+
+        // -------- Write results --------
+        document.getElementById('res_d2').innerText  = D2.toFixed(3) + ' m';
+        document.getElementById('res_d1t').innerText = D1t.toFixed(3) + ' m';
+        document.getElementById('res_b2').innerText  = b2_calc.toFixed(4) + ' m';
+        document.getElementById('res_w_ratio').innerText = (W2/W1).toFixed(2);
+        document.getElementById('res_c_ratio').innerText = (C2/C1).toFixed(2);
+
+        // Total thermodynamic conditions
+        document.getElementById('res_T01').innerText = T01.toFixed(1) + ' K  (' + (T01 - 273.15).toFixed(1) + ' °C)';
+        document.getElementById('res_P01').innerText = (P01/1000).toFixed(3) + ' kPa';
+        document.getElementById('res_T02').innerText = T02_target.toFixed(1) + ' K  (' + (T02_target - 273.15).toFixed(1) + ' °C)';
+        document.getElementById('res_P02').innerText = (P02/1000).toFixed(3) + ' kPa';
+
+        document.getElementById('res_ns').innerText  = Ns.toFixed(2);
+        document.getElementById('res_ds').innerText  = Ds.toFixed(2);
+        document.getElementById('res_slip').innerText = sigma.toFixed(3);
+        document.getElementById('res_euler').innerText = (w_req_total/1000).toFixed(1) + ' kJ/kg';
+        document.getElementById('res_his').innerText   = (dh_is/1000).toFixed(1)       + ' kJ/kg';
+        document.getElementById('res_loss_aero').innerText = ((massflow * aero_loss)/1000).toFixed(1) + ' kW';
+        document.getElementById('res_loss_df').innerText   = (P_df/1000).toFixed(1) + ' kW';
+
+        // === Isentropic (total-to-total) efficiency from polytropic η_p ===
+        // η_is = Δh_is / w_req = (PR^((γ-1)/γ) − 1) / (PR^((γ-1)/(γ η_p)) − 1)
+        const eta_is = dh_is / w_req_total;
+        const eta_is_pct = eta_is * 100;
+        document.getElementById('res_etap').innerText = eta_p_pct.toFixed(1) + ' %';
+
+        // === KPI frame: Power + Efficiency ===
+        document.getElementById('kpi_power').innerText = (total_power/1000).toFixed(0);
+        document.getElementById('kpi_power_unit').innerText = 'kW  (' + (total_power/745.7).toFixed(0) + ' hp)';
+        document.getElementById('kpi_eta').innerText = eta_is_pct.toFixed(1);
+
+        // === Cache state for export ===
+        lastDesign = {
+            inputs: {
+                fluid_key: document.getElementById('fluid').value,
+                fluid_name: fluid.name,
+                R, Cp, gamma,
+                T01_K: T01, P01_kPa: P01/1000,
+                req_PR, massflow_kg_s: massflow, speed_rpm,
+                alpha1_deg, phi2, beta2_deg, Z, eta_p_pct, nu,
+                slip_model: slipModelLabel(slip_model)
+            },
+            geometry: {
+                D2_m: D2, D1t_m: D1t, D1h_m: D1h, b2_m: b2_calc
+            },
+            velocities: {
+                station_1: { U: U1t, C: C1, W: W1, alpha_deg: alpha1_deg, beta_deg: beta1, Cm: Cm1, Cu: Cu1 },
+                station_2: { U: U2,  C: C2, W: W2, alpha_deg: alpha2,    beta_deg: beta2_actual, Cr: Cr2, Cu: Cu2 }
+            },
+            mach: { M1, M1_rel, M2, M2_rel, MU2 },
+            performance: {
+                Ns, Ds, sigma,
+                eta_p_pct: eta_p_pct, eta_is_pct: eta_is_pct,
+                w_euler_kJkg: w_req_total/1000,
+                dh_is_kJkg: dh_is/1000,
+                aero_loss_kW: (massflow * aero_loss)/1000,
+                disk_friction_kW: P_df/1000,
+                shaft_power_kW: total_power/1000,
+                shaft_power_hp: total_power/745.7,
+                W2_over_W1: W2/W1, C2_over_C1: C2/C1,
+                P02_kPa: P02/1000, T02_K: T02_target,
+                P2_kPa: P2/1000, T2_K: T2, rho1_kgm3: rho1, rho2_kgm3: rho2
+            }
+        };
+
+        // Mach with colored badges
+        document.getElementById('res_M1').innerHTML     = M1.toFixed(3)     + machBadge(M1);
+        document.getElementById('res_M1rel').innerHTML  = M1_rel.toFixed(3) + machBadge(M1_rel);
+        document.getElementById('res_M2').innerHTML     = M2.toFixed(3)     + machBadge(M2);
+        document.getElementById('res_M2rel').innerHTML  = M2_rel.toFixed(3) + machBadge(M2_rel);
+        document.getElementById('res_MU2').innerHTML    = MU2.toFixed(3)    + machBadge(MU2);
+
+        // Design warnings — with specific remediation advice
+        const warnings = [];
+        let severe = false;
+
+        if (M1_rel >= 1.05) {
+            warnings.push(
+                `<b>⚠ Supersonic inducer:</b> M<sub>1,rel</sub> = ${M1_rel.toFixed(3)} ≥ 1.05. ` +
+                `Strong shock losses and poor surge margin. ` +
+                `<em>Remedies: ① Reduce shaft speed N, ② Increase hub-to-tip ratio ν (reduces D₁t), ` +
+                `③ Add co-rotating inlet pre-whirl (α₁ &gt; 0) to reduce relative inlet Mach, ` +
+                `④ Use a transonic blade profile if M<sub>1,rel</sub> must stay &gt; 1.</em>`
+            );
+            severe = true;
+        } else if (M1_rel >= 0.85) {
+            warnings.push(
+                `<b>⚡ Transonic inducer:</b> M<sub>1,rel</sub> = ${M1_rel.toFixed(3)} (0.85–1.05 range). ` +
+                `Efficiency risk and possible unsteady shock. ` +
+                `<em>Suggestions: ① Slightly reduce N, ② Add modest pre-whirl α₁ = 5–15°, ` +
+                `③ Increase ν to raise hub radius and trim tip radius.</em>`
+            );
+        }
+
+        if (M2 >= 1.0) {
+            warnings.push(
+                `<b>⚠ Supersonic diffuser inlet:</b> M₂ = ${M2.toFixed(3)} ≥ 1.0. ` +
+                `A vaned diffuser will require a transonic vane design; vaneless diffuser preferred. ` +
+                `<em>Remedies: ① Increase backsweep β₂ (reduces C₂), ② Increase φ₂ slightly, ` +
+                `③ Reduce PR or accept a lower polytropic efficiency.</em>`
+            );
+            severe = true;
+        } else if (M2 >= 0.8) {
+            warnings.push(
+                `<b>⚡ High diffuser-inlet Mach:</b> M₂ = ${M2.toFixed(3)}. ` +
+                `Vaned diffuser design will be demanding. ` +
+                `<em>Suggestions: ① Increase β₂ by 5–10° to reduce C<sub>u2</sub>, ` +
+                `② Use a vaneless or low-solidity vaned diffuser.</em>`
+            );
+        }
+
+        const deHaller = W2/W1;
+        if (deHaller < 0.60) {
+            warnings.push(
+                `<b>⚠ Severe diffusion:</b> De Haller W₂/W₁ = ${deHaller.toFixed(3)} &lt; 0.60. ` +
+                `Blade boundary-layer separation very likely. ` +
+                `<em>Remedies: ① Reduce backsweep β₂ (increases W₂), ② Decrease flow coefficient φ₂, ` +
+                `③ Reduce PR or increase N (raises U₂ relative to W loss).</em>`
+            );
+            severe = true;
+        } else if (deHaller < 0.72) {
+            warnings.push(
+                `<b>⚡ De Haller criterion violated:</b> W₂/W₁ = ${deHaller.toFixed(3)} &lt; 0.72. ` +
+                `Separation risk on blade suction surface. ` +
+                `<em>Suggestions: ① Reduce β₂ by 5–10°, ② Slightly reduce φ₂ or PR.</em>`
+            );
+        }
+
+        if (MU2 > 1.6) {
+            warnings.push(
+                `<b>⚠ Extreme tip-speed Mach:</b> M<sub>U2</sub> = ${MU2.toFixed(3)} &gt; 1.6. ` +
+                `Exceeds titanium alloy limit — material failure risk. ` +
+                `<em>Remedies: ① Reduce N substantially, ② Split into two stages, ` +
+                `③ Consider a heavier gas with lower speed-of-sound (increases Mach for same U₂ — check fluid choice).</em>`
+            );
+            severe = true;
+        } else if (MU2 > 1.3) {
+            warnings.push(
+                `<b>⚡ High tip-speed Mach:</b> M<sub>U2</sub> = ${MU2.toFixed(3)}. ` +
+                `Aluminium limit (~1.3) exceeded; titanium required (&lt;1.6). ` +
+                `<em>Suggestions: ① Reduce N by 10–20 %, ② Increase β₂ (lowers required U₂ for given work).</em>`
+            );
+        }
+
+        if (b2_calc / D2 < 0.015) {
+            warnings.push(
+                `<b>⚠ Very narrow impeller:</b> b₂/D₂ = ${(b2_calc/D2).toFixed(4)}. ` +
+                `Leakage and surface-friction losses dominate. ` +
+                `<em>Suggestions: ① Increase φ₂ (widens passage), ② Reduce PR or increase ṁ.</em>`
+            );
+        }
+        if (sigma < 0.7) {
+            warnings.push(
+                `Slip factor σ = ${sigma.toFixed(3)} is low — consider adding blades (Z) or changing correlation.`
+            );
+        }
+
+        const wbox = document.getElementById('design_warnings');
+        if (warnings.length) {
+            wbox.classList.add('show');
+            wbox.classList.toggle('severe', severe);
+            wbox.innerHTML = '<strong>Design alerts:</strong><ul><li>' + warnings.join('</li><li>') + '</li></ul>';
+        } else {
+            wbox.classList.remove('show');
+            wbox.innerHTML = '';
+        }
+
+        // Per-parameter advice panels
+        updateParamAdvice({
+            pr: req_PR, massflow, speed: speed_rpm, alpha1: alpha1_deg,
+            phi2, beta2: beta2_deg, z: Z, etap: eta_p_pct,
+            M1_rel, M2, W2_over_W1: W2/W1, b2_over_D2: b2_calc/D2,
+            sigma, MU2
+        });
+
+        // Velocity table
+        document.getElementById('tbl_u1').innerText = U1t.toFixed(1);
+        document.getElementById('tbl_c1').innerText = C1.toFixed(1);
+        document.getElementById('tbl_w1').innerText = W1.toFixed(1);
+        document.getElementById('tbl_a1').innerText = alpha1_deg.toFixed(1);
+        document.getElementById('tbl_b1').innerText = beta1.toFixed(1);
+        document.getElementById('tbl_u2').innerText = U2.toFixed(1);
+        document.getElementById('tbl_c2').innerText = C2.toFixed(1);
+        document.getElementById('tbl_w2').innerText = W2.toFixed(1);
+        document.getElementById('tbl_a2').innerText = alpha2.toFixed(1);
+        document.getElementById('tbl_b2').innerText = beta2_actual.toFixed(1);
+
+        if (typeof update3D !== 'undefined') update3D(D1h, D1t, D2, b2_calc, beta1, beta2_deg, Z);
+
+        computeSharedScale(D2, impellerAxialLength(D1t, D2, phi2));
+        drawMeridionalPath('meridionalSchematic', D1h, D1t, D2, b2_calc, phi2);
+        drawFrontView('frontViewSchematic', D1h, D1t, D2, beta1, beta2_deg, Z);
+        drawTriangle('inletTriangle', U1t, Cu1, Cm1, 1);
+        drawTriangle('outletTriangle', U2, Cu2, Cr2, 2);
+
+        runParametricStudies(req_PR, massflow, speed_rpm, phi2, Z, eta_p_pct,
+                             beta2_deg, Ns, Ds, alpha1_deg, U1t, slip_model);
+    }
+
+    function safeUpdate() {
+        try { updateCalculations(); }
+        catch (e) { console.error('Update Error:', e); }
+    }
+
+    // ============================================================
+    //  STARTUP + RESIZE
+    // ============================================================
+    window.onload = function() {
+        if (typeof init3D !== 'undefined') init3D();
+
+        const canvases = ['meridionalSchematic','frontViewSchematic',
+                          'inletTriangle','outletTriangle',
+                          'plotCanvasBeta','plotCanvasZ','cordierCanvas'];
+
+        // === Hi-DPI canvas sizing ===
+        // Sets the backing-store size to (CSS size × devicePixelRatio) and
+        // pre-scales the 2D context so all subsequent drawing code can use
+        // logical (CSS) pixels and still appear crisp on Retina / 4K displays.
+        const sizeCanvases = () => {
+            const dpr = Math.max(1, window.devicePixelRatio || 1);
+            canvases.forEach(id => {
+                const canvas = document.getElementById(id);
+                if (!canvas) return;
+                const parent = canvas.parentElement;
+
+                let cssW = parent.clientWidth || 400;
+                let cssH;
+                if (id === 'frontViewSchematic') {
+                    cssH = cssW;                              // square
+                } else if (id === 'plotCanvasBeta' ||
+                           id === 'plotCanvasZ' ||
+                           id === 'cordierCanvas') {
+                    cssH = Math.round(cssW * 0.82);       // slightly less-than-square
+                } else {
+                    cssH = parent.clientHeight || 350;
+                }
+
+                // CSS size (what the user sees)
+                canvas.style.width  = cssW + 'px';
+                canvas.style.height = cssH + 'px';
+                // Backing store (high resolution)
+                canvas.width  = Math.round(cssW * dpr);
+                canvas.height = Math.round(cssH * dpr);
+                // Stash logical size for drawing code
+                canvas._cssW = cssW;
+                canvas._cssH = cssH;
+                canvas._dpr  = dpr;
+                // Pre-scale so drawing code keeps using CSS coordinates
+                const ctx = canvas.getContext('2d');
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            });
+        };
+        sizeCanvases();
+        safeUpdate();
+
+        window.addEventListener('resize', () => { sizeCanvases(); safeUpdate(); });
+    };
+</script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+
+</body>
+</html>
